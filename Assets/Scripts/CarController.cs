@@ -24,6 +24,8 @@ public class CarController : MonoBehaviour
 	private float targetX;
 
 	private SwipeInput subscribedInput;
+	private BoxCollider hitbox;
+	private Rigidbody body;
 	private bool isCrashed = false;
 	private Coroutine crashRoutine;
 
@@ -38,24 +40,11 @@ public class CarController : MonoBehaviour
 		if (IsTagDefined("Player"))
 			gameObject.tag = "Player";
 
-		var collider = GetComponent<BoxCollider>();
-		if (collider == null)
-		{
-			collider = gameObject.AddComponent<BoxCollider>();
-			collider.isTrigger = true;
-		}
-		// Автоматически подгоняем коллайдер под визуал (MeshRenderer)
-		FitColliderToVisual(collider);
-
-		// Rigidbody нужен для работы OnTriggerEnter — без него триггеры не срабатывают.
-		// Ставим isKinematic = true, так как машину двигаем через transform.position, а не физику.
-		var rb = GetComponent<Rigidbody>();
-		if (rb == null)
-		{
-			rb = gameObject.AddComponent<Rigidbody>();
-			rb.isKinematic = true;
-			rb.useGravity = false;
-		}
+		hitbox = GetComponent<BoxCollider>();
+		if (hitbox == null)
+			hitbox = gameObject.AddComponent<BoxCollider>();
+		hitbox.isTrigger = true;
+		CarHitbox.FitToModel(hitbox);
 
 		Vector3 pos = transform.position;
 		pos.x = targetX + visualCenterOffset;
@@ -63,6 +52,13 @@ public class CarController : MonoBehaviour
 
 		if (autoCenterToVisual)
 			CenterToVisual();
+
+		body = GetComponent<Rigidbody>();
+		if (body == null)
+			body = gameObject.AddComponent<Rigidbody>();
+		body.isKinematic = true;
+		body.useGravity = false;
+		body.interpolation = RigidbodyInterpolation.Interpolate;
 	}
 
 	private void CenterToVisual()
@@ -82,26 +78,6 @@ public class CarController : MonoBehaviour
 		Vector3 pos = transform.position;
 		pos.x += correctionX;
 		transform.position = pos;
-	}
-
-	private void FitColliderToVisual(BoxCollider collider)
-	{
-		var renderers = GetComponentsInChildren<MeshRenderer>();
-		if (renderers.Length == 0)
-			return;
-
-		Bounds bounds = renderers[0].bounds;
-		for (int i = 1; i < renderers.Length; i++)
-			bounds.Encapsulate(renderers[i].bounds);
-
-		// Переводим bounds в локальное пространство объекта
-		Vector3 localCenter = transform.InverseTransformPoint(bounds.center);
-		Vector3 localSize = bounds.size;
-
-		// Небольшой запас (5%), чтобы коллайдер был чуть больше визуала
-		const float padding = 1.05f;
-		collider.center = localCenter;
-		collider.size = localSize * padding;
 	}
 
 	private void OnEnable()
@@ -126,7 +102,20 @@ public class CarController : MonoBehaviour
 
 		if (subscribedInput == null)
 			ConnectInput();
-		UpdateLanePosition();
+	}
+
+	private void FixedUpdate()
+	{
+		if (isCrashed)
+		{
+			// Отключаем после доставки всех контактов предыдущего шага физики.
+			hitbox.enabled = false;
+			return;
+		}
+
+		Vector3 position = body.position;
+		position.x = Mathf.MoveTowards(position.x, targetX, laneChangeSpeed * Time.fixedDeltaTime);
+		body.MovePosition(position);
 	}
 
 	private void ConnectInput()
@@ -141,35 +130,15 @@ public class CarController : MonoBehaviour
 	private void SwipeLeft() => ChangeLane(-1);
 	private void SwipeRight() => ChangeLane(1);
 
-	private void UpdateLanePosition()
-	{
-		Vector3 pos = transform.position;
-		float newX = Mathf.MoveTowards(pos.x, targetX, laneChangeSpeed * Time.deltaTime);
-		pos.x = newX;
-		transform.position = pos;
-	}
-
 	private void OnTriggerEnter(Collider other)
 	{
-		Debug.Log($"[CarController] OnTriggerEnter: other={other.name}, tag={other.tag}, layer={other.gameObject.layer}");
-		
-		if (!other.CompareTag("Traffic"))
-		{
-			Debug.Log($"[CarController] Not Traffic tag, skipping");
+		if (!other.TryGetComponent<TrafficCar>(out var traffic))
 			return;
-		}
 
-		var traffic = other.GetComponent<TrafficCar>();
-		if (traffic != null && traffic.laneIndex != currentLaneIndex)
-		{
-			Debug.Log($"[CarController] Different lane: traffic={traffic.laneIndex}, player={currentLaneIndex}");
-			return;
-		}
-
+		traffic.StartCrashEffect();
 		if (isCrashed)
 			return;
 
-		Debug.Log($"[CarController] COLLISION! Starting crash effect");
 		StartCrashEffect();
 		GameOverManager.Instance?.TriggerGameOver();
 	}
@@ -177,6 +146,7 @@ public class CarController : MonoBehaviour
 	private void StartCrashEffect()
 	{
 		isCrashed = true;
+		body.interpolation = RigidbodyInterpolation.None;
 		
 		// Отключаем ввод
 		if (subscribedInput != null)
@@ -185,11 +155,6 @@ public class CarController : MonoBehaviour
 			subscribedInput.OnSwipeRight -= SwipeRight;
 			subscribedInput = null;
 		}
-
-		// Коллайдер больше не нужен (чтобы не было повторных срабатываний)
-		var collider = GetComponent<BoxCollider>();
-		if (collider != null)
-			collider.enabled = false;
 
 		// Запускаем корутину разворота
 		if (crashRoutine != null)
@@ -259,9 +224,8 @@ public class CarController : MonoBehaviour
 		transform.rotation = Quaternion.identity;
 
 		// Включаем коллайдер обратно
-		var collider = GetComponent<BoxCollider>();
-		if (collider != null)
-			collider.enabled = true;
+		hitbox.enabled = true;
+		body.interpolation = RigidbodyInterpolation.Interpolate;
 
 		// Переподключаем ввод
 		ConnectInput();
@@ -269,9 +233,9 @@ public class CarController : MonoBehaviour
 		currentLaneIndex = laneCount / 2;
 		targetX = GetLaneX(currentLaneIndex);
 		targetX = Mathf.Clamp(targetX, -maxSideOffset, maxSideOffset);
-		Vector3 pos = transform.position;
+		Vector3 pos = body.position;
 		pos.x = targetX + visualCenterOffset;
-		transform.position = pos;
+		body.position = pos;
 	}
 
 	public int CurrentLane => currentLaneIndex;

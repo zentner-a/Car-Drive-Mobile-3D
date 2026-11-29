@@ -12,96 +12,83 @@ public class TrafficCar : MonoBehaviour
 	[SerializeField] private float bounceBackDistance = 2f;
 	[SerializeField] private float crashDuration = 1f;
 
+	private const float FollowingGap = 0.5f;
+	private BoxCollider hitbox;
+	private Rigidbody body;
+	private TrafficCar leader;
+	private float minZOffset;
+	private float maxZOffset;
 	private bool isCrashed = false;
 	private Coroutine crashRoutine;
 
-	private void OnEnable()
+	private void Awake()
 	{
 		// Назначаем тег Traffic, если он существует в проекте; иначе пропускаем,
 		// чтобы не падать с ошибкой "Tag is not defined".
 		if (IsTagDefined("Traffic"))
 			gameObject.tag = "Traffic";
 
-		var collider = GetComponent<BoxCollider>();
-		if (collider == null)
-		{
-			collider = gameObject.AddComponent<BoxCollider>();
-			collider.isTrigger = true;
-		}
-		// Автоматически подгоняем коллайдер под визуал (MeshRenderer)
-		FitColliderToVisual(collider);
+		hitbox = GetComponent<BoxCollider>();
+		if (hitbox == null)
+			hitbox = gameObject.AddComponent<BoxCollider>();
+		hitbox.isTrigger = true;
+		CarHitbox.FitToModel(hitbox);
 
-		// Rigidbody не нужен — движемся через transform, коллизии обрабатываем вручную
-		var rb = GetComponent<Rigidbody>();
-		if (rb != null)
-			Destroy(rb);
+		body = GetComponent<Rigidbody>();
+		if (body == null)
+			body = gameObject.AddComponent<Rigidbody>();
+		body.isKinematic = true;
+		body.useGravity = false;
+		body.interpolation = RigidbodyInterpolation.Interpolate;
 
-		isCrashed = false;
+		Matrix4x4 localToWorld = transform.localToWorldMatrix;
+		Vector3 halfSize = hitbox.size * 0.5f;
+		float halfLength = Mathf.Abs(localToWorld.m20) * halfSize.x
+			+ Mathf.Abs(localToWorld.m21) * halfSize.y
+			+ Mathf.Abs(localToWorld.m22) * halfSize.z;
+		float centerZ = localToWorld.MultiplyVector(hitbox.center).z;
+		minZOffset = centerZ - halfLength;
+		maxZOffset = centerZ + halfLength;
 	}
 
-	private void FitColliderToVisual(BoxCollider collider)
+	internal bool HasSpawnGap(float spawnPositionZ)
 	{
-		var renderers = GetComponentsInChildren<MeshRenderer>();
-		if (renderers.Length == 0)
-			return;
-
-		Bounds bounds = renderers[0].bounds;
-		for (int i = 1; i < renderers.Length; i++)
-			bounds.Encapsulate(renderers[i].bounds);
-
-		// Переводим bounds в локальное пространство объекта
-		Vector3 localCenter = transform.InverseTransformPoint(bounds.center);
-		Vector3 localSize = bounds.size;
-
-		// Небольшой запас (5%), чтобы коллайдер был чуть больше визуала
-		const float padding = 1.05f;
-		collider.center = localCenter;
-		collider.size = localSize * padding;
+		// Машины на одной полосе имеют одинаковую модель и поворот.
+		return spawnPositionZ + minZOffset >= body.position.z + maxZOffset + FollowingGap;
 	}
 
-	private void Update()
+	internal void Follow(TrafficCar carAhead)
+	{
+		leader = carAhead;
+	}
+
+	private void FixedUpdate()
 	{
 		if (isCrashed)
 			return;
 
-		// Едем навстречу игроку (дорога скроллит к нему, мы едем в ту же сторону по -Z)
-		transform.position += Vector3.back * speed * Time.deltaTime;
+		Vector3 position = body.position;
+		float nextZ = position.z - speed * Time.fixedDeltaTime;
+		if (leader != null)
+		{
+			// Берём текущую заднюю границу: лидер за этот шаг может уйти дальше по -Z.
+			float followingZ = leader.body.position.z + leader.maxZOffset - minZOffset + FollowingGap;
+			nextZ = Mathf.Max(nextZ, Mathf.Min(followingZ, position.z));
+		}
+		position.z = nextZ;
+		body.MovePosition(position);
 	}
 
-	private void OnTriggerEnter(Collider other)
+	internal void StartCrashEffect()
 	{
-		Debug.Log($"[TrafficCar] OnTriggerEnter: other={other.name}, tag={other.tag}, layer={other.gameObject.layer}");
-		
-		if (!other.CompareTag("Player"))
-		{
-			Debug.Log($"[TrafficCar] Not Player tag, skipping");
-			return;
-		}
-
-		// Авария только если мы на той же полосе, что и игрок
-		var playerController = other.GetComponent<CarController>();
-		if (playerController != null && playerController.CurrentLane != laneIndex)
-		{
-			Debug.Log($"[TrafficCar] Different lane: traffic={laneIndex}, player={playerController.CurrentLane}");
-			return;
-		}
-
 		if (isCrashed)
 			return;
 
-		Debug.Log($"[TrafficCar] COLLISION! Starting crash effect");
-		StartCrashEffect();
-		// GameOverManager вызовет CarController, не дублируем здесь
-	}
-
-	private void StartCrashEffect()
-	{
 		isCrashed = true;
 
 		// Отключаем коллайдер, чтобы не было повторных срабатываний
-		var collider = GetComponent<BoxCollider>();
-		if (collider != null)
-			collider.enabled = false;
+		hitbox.enabled = false;
+		body.interpolation = RigidbodyInterpolation.None;
 
 		if (crashRoutine != null)
 			StopCoroutine(crashRoutine);

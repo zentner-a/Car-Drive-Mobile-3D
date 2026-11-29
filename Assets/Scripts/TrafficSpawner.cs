@@ -58,14 +58,39 @@ public class TrafficSpawner : MonoBehaviour
 
 	private void Spawn()
 	{
-		int lane = Random.Range(0, laneX.Length);
+		float positionZ = player.position.z + spawnZ;
+		int firstLane = Random.Range(0, laneX.Length);
+		for (int i = 0; i < laneX.Length; i++)
+		{
+			int lane = (firstLane + i) % laneX.Length;
+			var leader = FindLastCarInLane(lane);
+			if (leader != null && !leader.HasSpawnGap(positionZ))
+				continue;
 
+			SpawnInLane(lane, positionZ, leader);
+			return;
+		}
+	}
+
+	private TrafficCar FindLastCarInLane(int lane)
+	{
+		for (int i = activeCars.Count - 1; i >= 0; i--)
+		{
+			var traffic = activeCars[i];
+			if (traffic != null && traffic.laneIndex == lane)
+				return traffic;
+		}
+		return null;
+	}
+
+	private void SpawnInLane(int lane, float positionZ, TrafficCar leader)
+	{
 		// Поворот по Y для этой полосы (защита от несовпадения длин массивов)
 		float yRot = 0f;
 		if (laneYRotation != null && laneYRotation.Length > lane)
 			yRot = laneYRotation[lane];
 
-		Vector3 pos = new Vector3(laneX[lane], 0f, player.position.z + spawnZ);
+		Vector3 pos = new Vector3(laneX[lane], 0f, positionZ);
 		Quaternion rot = Quaternion.Euler(0f, yRot, 0f);
 		GameObject go = Instantiate(trafficCarPrefab, pos, rot);
 		var traffic = go.GetComponent<TrafficCar>();
@@ -73,6 +98,7 @@ public class TrafficSpawner : MonoBehaviour
 			traffic = go.AddComponent<TrafficCar>();
 		traffic.speed = Random.Range(minSpeed, maxSpeed);
 		traffic.laneIndex = lane;
+		traffic.Follow(leader);
 		activeCars.Add(traffic);
 	}
 }

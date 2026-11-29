@@ -10,8 +10,12 @@ public class CameraShake : MonoBehaviour
 	[SerializeField] private float defaultMagnitude = 0.3f;
 	[SerializeField] private float defaultFrequency = 25f;
 
-	private Vector3 originalPosition;
+	private Vector3 currentOffset;
 	private Coroutine shakeRoutine;
+
+	public Vector3 CurrentOffset => transform.parent != null
+		? transform.parent.TransformVector(currentOffset)
+		: currentOffset;
 
 	private void Awake()
 	{
@@ -21,11 +25,6 @@ public class CameraShake : MonoBehaviour
 			return;
 		}
 		Instance = this;
-	}
-
-	private void Start()
-	{
-		originalPosition = transform.localPosition;
 	}
 
 	public void Shake(float duration = -1f, float magnitude = -1f, float frequency = -1f)
@@ -43,7 +42,6 @@ public class CameraShake : MonoBehaviour
 	private IEnumerator ShakeRoutine(float duration, float magnitude, float frequency)
 	{
 		float elapsed = 0f;
-		originalPosition = transform.localPosition;
 
 		while (elapsed < duration)
 		{
@@ -55,14 +53,13 @@ public class CameraShake : MonoBehaviour
 			float y = Mathf.PerlinNoise(0f, Time.unscaledTime * frequency) * 2f - 1f;
 			float z = Mathf.PerlinNoise(Time.unscaledTime * frequency, Time.unscaledTime * frequency) * 2f - 1f;
 
-			Vector3 offset = new Vector3(x, y, z) * magnitude * damper;
-			transform.localPosition = originalPosition + offset;
+			currentOffset = new Vector3(x, y, z) * magnitude * damper;
 
 			elapsed += Time.unscaledDeltaTime;
 			yield return null;
 		}
 
-		transform.localPosition = originalPosition;
+		currentOffset = Vector3.zero;
 		shakeRoutine = null;
 	}
 
@@ -73,6 +70,6 @@ public class CameraShake : MonoBehaviour
 			StopCoroutine(shakeRoutine);
 			shakeRoutine = null;
 		}
-		transform.localPosition = originalPosition;
+		currentOffset = Vector3.zero;
 	}
 }

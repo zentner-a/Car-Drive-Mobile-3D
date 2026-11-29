@@ -12,6 +12,15 @@ public class CameraFollow : MonoBehaviour
 	[Header("Smoothing")]
 	[SerializeField] private float smoothSpeed = 5f;
 
+	private Vector3 basePosition;
+	private CameraShake cameraShake;
+
+	private void Awake()
+	{
+		basePosition = transform.position;
+		cameraShake = GetComponent<CameraShake>();
+	}
+
 	private void LateUpdate()
 	{
 		if (target == null)
@@ -21,10 +30,12 @@ public class CameraFollow : MonoBehaviour
 		offset.z += extraDistance;
 
 		Vector3 desiredPosition = target.position + offset;
-		Vector3 smoothedPosition = Vector3.Lerp(transform.position, desiredPosition, smoothSpeed * Time.deltaTime);
-		transform.position = smoothedPosition;
+		basePosition = Vector3.Lerp(basePosition, desiredPosition, smoothSpeed * Time.deltaTime);
 
-		Quaternion desiredRotation = Quaternion.LookRotation(target.position - transform.position);
+		Quaternion desiredRotation = Quaternion.LookRotation(target.position - basePosition);
 		transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation, smoothSpeed * Time.deltaTime);
+
+		Vector3 shakeOffset = cameraShake != null ? cameraShake.CurrentOffset : Vector3.zero;
+		transform.position = basePosition + shakeOffset;
 	}
 }

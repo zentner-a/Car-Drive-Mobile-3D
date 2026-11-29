@@ -11,30 +11,22 @@ public class FpsCounter : MonoBehaviour
 	[Header("Расчёт")]
 	[SerializeField] private float updateInterval = 0.5f;
 
-	private float accum = 0f;
 	private int frames = 0;
-	private float timeleft;
+	private float elapsedTime;
 	private float fps;
-
-	private void Start()
-	{
-		timeleft = updateInterval;
-	}
 
 	private void Update()
 	{
 		if (!showFps)
 			return;
 
-		timeleft -= Time.deltaTime;
-		accum += Time.timeScale / Time.deltaTime;
+		elapsedTime += Time.unscaledDeltaTime;
 		++frames;
 
-		if (timeleft <= 0.0f)
+		if (elapsedTime >= updateInterval && elapsedTime > 0f)
 		{
-			fps = accum / frames;
-			timeleft = updateInterval;
-			accum = 0f;
+			fps = frames / elapsedTime;
+			elapsedTime = 0f;
 			frames = 0;
 		}
 	}
