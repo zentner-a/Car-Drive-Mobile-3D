@@ -37,7 +37,7 @@ RenderSettings:
   m_ReflectionBounces: 1
   m_ReflectionIntensity: 1
   m_CustomReflection: {fileID: 0}
-  m_Sun: {fileID: 0}
+  m_Sun: {fileID: 500000101}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -206,7 +206,7 @@ MonoBehaviour:
   reflectorCookie: {fileID: 2800000, guid: 86d15c8b991946d29c5602c4e3a3c4dd, type: 3}
   projectorCookie: {fileID: 2800000, guid: 69908250c4eb45eeb287377e2d5f492e, type: 3}
   sunLight: {fileID: 500000101}
-  nightAngleThreshold: 50
+  nightAngleThreshold: 6
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -534,7 +534,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DayNightCycle
   sunTransform: {fileID: 500000102}
   sunLight: {fileID: 500000101}
-  cycleDuration: 10
+  cycleDuration: 240
   noonColor: {r: 1, g: 1, b: 1, a: 1}
   sunriseSunsetColor: {r: 1, g: 0.55, b: 0.3, a: 1}
   nightColor: {r: 0.15, g: 0.2, b: 0.35, a: 1}
@@ -543,7 +543,7 @@ MonoBehaviour:
   updateFogColor: 1
   noonIntensity: 1
   nightIntensity: 0
-  timeOfDay: 0.5
+  timeOfDay: 0.23
 --- !u!1 &800000100
 GameObject:
   m_ObjectHideFlags: 0

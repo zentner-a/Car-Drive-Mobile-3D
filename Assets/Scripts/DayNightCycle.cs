@@ -7,7 +7,7 @@ public class DayNightCycle : MonoBehaviour
 	[SerializeField] private Light sunLight;
 
 	[Header("Cycle speed")]
-	[SerializeField] [Tooltip("Длительность полного цикла суток в секундах. Чем меньше — тем быстрее смена дня и ночи.")] private float cycleDuration = 120f;
+	[SerializeField] [Tooltip("Длительность полного цикла суток в секундах. Чем меньше — тем быстрее смена дня и ночи.")] private float cycleDuration = 240f;
 
 	[Header("Colors")]
 	[SerializeField] private Color noonColor = Color.white;
@@ -25,6 +25,9 @@ public class DayNightCycle : MonoBehaviour
 
 	[Range(0f, 1f)]
 	[SerializeField] private float timeOfDay = 0.5f;
+	private static readonly Vector3 SunriseDirection = new Vector3(0.8f, 0f, 0.6f);
+	private static readonly Vector3 NoonDirection = Quaternion.AngleAxis(20f, SunriseDirection) * Vector3.up;
+	private static readonly Vector3 OrbitNormal = Vector3.Cross(SunriseDirection, NoonDirection);
 	private float dayAmbientIntensity;
 	private float dayReflectionIntensity;
 
@@ -45,6 +48,7 @@ public class DayNightCycle : MonoBehaviour
 			sunTransform = sunLight.transform;
 		if (sunLight == null && sunTransform != null)
 			sunLight = sunTransform.GetComponent<Light>();
+		ApplyTimeOfDay();
 	}
 
 	private void Update()
@@ -52,37 +56,32 @@ public class DayNightCycle : MonoBehaviour
 		if (cycleDuration <= 0f)
 			return;
 
-		timeOfDay += Time.deltaTime / cycleDuration;
-		if (timeOfDay >= 1f)
-			timeOfDay -= 1f;
+		timeOfDay = Mathf.Repeat(timeOfDay + Time.deltaTime / cycleDuration, 1f);
 
 		ApplyTimeOfDay();
 	}
 
 	private void ApplyTimeOfDay()
 	{
-		// t: 0 = полночь, 0.25 = рассвет, 0.5 = полдень, 0.75 = закат, 1 = полночь
-		float t = timeOfDay * 2f * Mathf.PI;
-
-		// Угол солнца над горизонтом: -90° (полночь) .. +90° (полдень)
-		float elevation = Mathf.Sin(t) * 90f;
-		float dayFactor = Mathf.Max(0f, Mathf.Sin(t));
+		// Орбита проходит через восток на рассвете и запад на закате.
+		float hourAngle = (timeOfDay - 0.25f) * 2f * Mathf.PI;
+		Vector3 sunDirection = SunriseDirection * Mathf.Cos(hourAngle) + NoonDirection * Mathf.Sin(hourAngle);
+		float elevation = Mathf.Asin(Mathf.Clamp(sunDirection.y, -1f, 1f)) * Mathf.Rad2Deg;
+		float dayFactor = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-12f, 25f, elevation));
 
 		if (sunTransform != null)
-			sunTransform.localRotation = Quaternion.Euler(elevation, sunTransform.localEulerAngles.y, sunTransform.localEulerAngles.z);
+			sunTransform.rotation = Quaternion.LookRotation(-sunDirection, OrbitNormal);
 
 		if (sunLight != null)
 		{
-			// Фактор daylight: 0 ночью, 1 в полдень
-			// Цвет света: ночь → день, с тёплым оттенком на рассвете/закате
-			Color baseColor = Color.Lerp(nightColor, noonColor, dayFactor);
-			float horizonWarmth = 1f - Mathf.Abs(Mathf.Sin(t)); // 1 на горизонте, 0 в зените и под землей
-			sunLight.color = Color.Lerp(baseColor, sunriseSunsetColor, horizonWarmth * 0.7f);
-
-			sunLight.intensity = Mathf.Lerp(nightIntensity, noonIntensity, dayFactor);
+			float twilight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-12f, 0f, elevation));
+			float noon = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(11f, 40f, elevation));
+			float directLight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 24f, elevation));
+			Color twilightColor = Color.Lerp(nightColor, sunriseSunsetColor, twilight);
+			sunLight.color = Color.Lerp(twilightColor, noonColor, noon);
+			sunLight.intensity = Mathf.Lerp(nightIntensity, noonIntensity, directLight);
 		}
 
-		// Освещение сцены и туман
 		RenderSettings.ambientLight = Color.Lerp(nightAmbient, noonAmbient, dayFactor);
 		RenderSettings.ambientIntensity = dayAmbientIntensity * Mathf.Lerp(0.01f, 1f, dayFactor);
 		RenderSettings.reflectionIntensity = dayReflectionIntensity * dayFactor;

@@ -15,7 +15,7 @@ public class CarHeadlights : MonoBehaviour
 	[SerializeField] private Light sunLight;
 
 	[Header("Пороги")]
-	[SerializeField] [Tooltip("Угол Солнца ниже которого считается ночью — фары включаются.")] private float nightAngleThreshold = 0f;
+	[SerializeField] [Tooltip("Высота Солнца над горизонтом, ниже которой включаются фары, в градусах.")] private float nightAngleThreshold = 0f;
 
 	private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 	private static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
@@ -136,7 +136,7 @@ public class CarHeadlights : MonoBehaviour
 		if (headlights == null)
 			return;
 
-		bool isNight = sunLight != null && Mathf.DeltaAngle(0f, sunLight.transform.localEulerAngles.x) < nightAngleThreshold;
+		bool isNight = sunLight != null && -sunLight.transform.forward.y < Mathf.Sin(nightAngleThreshold * Mathf.Deg2Rad);
 		if (!force && isNight == isOn)
 			return;
 
