@@ -25,12 +25,16 @@ public class TrafficSpawner : MonoBehaviour
 	private readonly List<TrafficCar> activeCars = new List<TrafficCar>();
 	private float timer;
 	private Transform player;
+	private CarHeadlights playerHeadlights;
 
 	private void Awake()
 	{
 		var car = FindObjectOfType<CarController>();
 		if (car != null)
+		{
 			player = car.transform;
+			playerHeadlights = car.GetComponent<CarHeadlights>();
+		}
 	}
 
 	private void Update()
@@ -104,6 +108,8 @@ public class TrafficSpawner : MonoBehaviour
 			traffic = go.AddComponent<TrafficCar>();
 		traffic.speed = Random.Range(minSpeed, maxSpeed);
 		traffic.SetBodyColor(new Color(Random.value, Random.value, Random.value, 1f));
+		if (playerHeadlights != null)
+			playerHeadlights.CreateForTraffic(prefab, go);
 		traffic.laneIndex = lane;
 		traffic.Follow(leader);
 		activeCars.Add(traffic);

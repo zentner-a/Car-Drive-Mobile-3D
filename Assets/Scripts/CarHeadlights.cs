@@ -1,9 +1,15 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 public class CarHeadlights : MonoBehaviour
 {
 	[Header("Фары машины")]
 	[SerializeField] private Light[] headlights;
+	[SerializeField] private CarHeadlightCatalog catalog;
+	[SerializeField] private GameObject model;
+	[SerializeField] private Texture2D reflectorCookie;
+	[SerializeField] private Texture2D projectorCookie;
 
 	[Header("Солнце (направленный свет)")]
 	[SerializeField] private Light sunLight;
@@ -11,14 +17,21 @@ public class CarHeadlights : MonoBehaviour
 	[Header("Пороги")]
 	[SerializeField] [Tooltip("Угол Солнца ниже которого считается ночью — фары включаются.")] private float nightAngleThreshold = 0f;
 
+	private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+	private static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
+	private readonly Dictionary<Material, Material> lenses = new Dictionary<Material, Material>();
+	private Color lensColor;
 	private bool isOn;
 
 	private void Awake()
 	{
+		if (headlights == null || headlights.Length == 0)
+			return;
+
 		// Если солнце не назначено в инспекторе, ищем направленный свет на сцене
 		if (sunLight == null)
 		{
-			var lights = FindObjectsOfType<Light>();
+			var lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
 			foreach (var l in lights)
 			{
 				if (l.type == LightType.Directional)
@@ -28,33 +41,129 @@ public class CarHeadlights : MonoBehaviour
 				}
 			}
 		}
+
+		if (catalog != null)
+			ApplyProfile(catalog.GetHeadlightType(model));
+		UpdateLighting(force: true);
 	}
 
-	private void Update()
+	internal void CreateForTraffic(GameObject trafficModel, GameObject instance)
 	{
-		if (sunLight == null || headlights == null || headlights.Length == 0)
+		HeadlightType type = catalog != null ? catalog.GetHeadlightType(trafficModel) : HeadlightType.None;
+		if (type == HeadlightType.None)
 			return;
 
-		float angle = sunLight.transform.localEulerAngles.x;
-		// Переводим из диапазона 0..360 в -180..180
-		if (angle > 180f)
-			angle -= 360f;
+		var lights = instance.AddComponent<CarHeadlights>();
+		lights.sunLight = sunLight;
+		lights.nightAngleThreshold = nightAngleThreshold;
+		lights.reflectorCookie = reflectorCookie;
+		lights.projectorCookie = projectorCookie;
+		lights.headlights = new[] { lights.CreateSpot("headlight_l"), lights.CreateSpot("headlight_r") };
+		lights.ApplyProfile(type);
+		lights.UpdateLighting(force: true);
+	}
 
-		bool isNight = angle < nightAngleThreshold;
-
-		if (isNight != isOn)
+	private Light CreateSpot(string anchorName)
+	{
+		foreach (var anchor in GetComponentsInChildren<Transform>(true))
 		{
-			isOn = isNight;
-			SetHeadlights(isOn);
+			if (anchor.name != anchorName)
+				continue;
+			var lamp = anchor.gameObject.AddComponent<Light>();
+			lamp.enabled = false;
+			return lamp;
+		}
+		return null;
+	}
+
+	private void ApplyProfile(HeadlightType type)
+	{
+		if (type == HeadlightType.None)
+			return;
+
+		bool led = type == HeadlightType.LedProjector;
+		Color lightColor = led ? new Color(0.79f, 0.88f, 1f) : new Color(1f, 0.88f, 0.70f);
+		lensColor = lightColor * 1.8f;
+		foreach (var lamp in headlights)
+		{
+			if (lamp == null)
+				continue;
+			lamp.type = LightType.Spot;
+			float offsetX = transform.InverseTransformPoint(lamp.transform.position).x;
+			float yaw = Mathf.Sign(offsetX) * 2.5f;
+			lamp.transform.rotation = transform.rotation * Quaternion.Euler(0.69f, yaw, 0f);
+			lamp.shadows = LightShadows.Hard;
+			lamp.GetUniversalAdditionalLightData().additionalLightsShadowResolutionTier =
+				UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
+			lamp.useColorTemperature = false;
+			lamp.color = lightColor;
+			lamp.cookie = led ? projectorCookie : reflectorCookie;
+			lamp.spotAngle = 90f;
+			lamp.innerSpotAngle = 60f;
+			lamp.range = led ? 40f : 32f;
+			lamp.intensity = led ? 380f : 520f;
+		}
+
+		foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
+		{
+			var materials = renderer.sharedMaterials;
+			bool changed = false;
+			for (int i = 0; i < materials.Length; i++)
+			{
+				var source = materials[i];
+				if (source == null || !source.HasProperty(EmissionColor))
+					continue;
+				bool hasMask = source.name == "Details" && source.HasProperty(EmissionMap) && source.GetTexture(EmissionMap) != null;
+				if (source.name != "HeadlightLens" && !hasMask)
+					continue;
+				if (!lenses.TryGetValue(source, out var lens))
+				{
+					lens = new Material(source);
+					lenses.Add(source, lens);
+				}
+				materials[i] = lens;
+				changed = true;
+			}
+			if (changed)
+				renderer.sharedMaterials = materials;
 		}
 	}
 
-	private void SetHeadlights(bool on)
+	private void LateUpdate() => UpdateLighting();
+
+	private void UpdateLighting(bool force = false)
+	{
+		if (headlights == null)
+			return;
+
+		bool isNight = sunLight != null && Mathf.DeltaAngle(0f, sunLight.transform.localEulerAngles.x) < nightAngleThreshold;
+		if (!force && isNight == isOn)
+			return;
+
+		isOn = isNight;
+		foreach (var lens in lenses.Values)
+		{
+			lens.SetColor(EmissionColor, isOn ? lensColor : Color.black);
+			if (isOn)
+				lens.EnableKeyword("_EMISSION");
+			else
+				lens.DisableKeyword("_EMISSION");
+		}
+		SetSpotLights(isOn);
+	}
+
+	private void SetSpotLights(bool on)
 	{
 		foreach (var h in headlights)
 		{
 			if (h != null)
 				h.enabled = on;
 		}
+	}
+
+	private void OnDestroy()
+	{
+		foreach (var lens in lenses.Values)
+			Destroy(lens);
 	}
 }

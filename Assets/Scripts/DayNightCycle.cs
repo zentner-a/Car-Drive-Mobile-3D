@@ -16,15 +16,17 @@ public class DayNightCycle : MonoBehaviour
 
 	[Header("Ambient & Fog")]
 	[SerializeField] private Color noonAmbient = new Color(0.4f, 0.4f, 0.4f);
-	[SerializeField] private Color nightAmbient = new Color(0.05f, 0.05f, 0.08f);
+	[SerializeField] private Color nightAmbient = new Color(0.005f, 0.006f, 0.009f);
 	[SerializeField] private bool updateFogColor = true;
 
 	[Header("Intensity")]
 	[SerializeField] private float noonIntensity = 1f;
-	[SerializeField] [Range(0f, 1f)] private float nightIntensity = 0.1f;
+	[SerializeField] [Range(0f, 1f)] private float nightIntensity = 0f;
 
 	[Range(0f, 1f)]
 	[SerializeField] private float timeOfDay = 0.5f;
+	private float dayAmbientIntensity;
+	private float dayReflectionIntensity;
 
 	private void OnValidate()
 	{
@@ -36,6 +38,9 @@ public class DayNightCycle : MonoBehaviour
 
 	private void Awake()
 	{
+		dayAmbientIntensity = RenderSettings.ambientIntensity;
+		dayReflectionIntensity = RenderSettings.reflectionIntensity;
+
 		if (sunTransform == null && sunLight != null)
 			sunTransform = sunLight.transform;
 		if (sunLight == null && sunTransform != null)
@@ -61,6 +66,7 @@ public class DayNightCycle : MonoBehaviour
 
 		// Угол солнца над горизонтом: -90° (полночь) .. +90° (полдень)
 		float elevation = Mathf.Sin(t) * 90f;
+		float dayFactor = Mathf.Max(0f, Mathf.Sin(t));
 
 		if (sunTransform != null)
 			sunTransform.localRotation = Quaternion.Euler(elevation, sunTransform.localEulerAngles.y, sunTransform.localEulerAngles.z);
@@ -68,8 +74,6 @@ public class DayNightCycle : MonoBehaviour
 		if (sunLight != null)
 		{
 			// Фактор daylight: 0 ночью, 1 в полдень
-			float dayFactor = Mathf.Max(0f, Mathf.Sin(t));
-
 			// Цвет света: ночь → день, с тёплым оттенком на рассвете/закате
 			Color baseColor = Color.Lerp(nightColor, noonColor, dayFactor);
 			float horizonWarmth = 1f - Mathf.Abs(Mathf.Sin(t)); // 1 на горизонте, 0 в зените и под землей
@@ -79,7 +83,9 @@ public class DayNightCycle : MonoBehaviour
 		}
 
 		// Освещение сцены и туман
-		RenderSettings.ambientLight = Color.Lerp(nightAmbient, noonAmbient, Mathf.Max(0f, Mathf.Sin(t)));
+		RenderSettings.ambientLight = Color.Lerp(nightAmbient, noonAmbient, dayFactor);
+		RenderSettings.ambientIntensity = dayAmbientIntensity * Mathf.Lerp(0.01f, 1f, dayFactor);
+		RenderSettings.reflectionIntensity = dayReflectionIntensity * dayFactor;
 		if (updateFogColor)
 			RenderSettings.fogColor = RenderSettings.ambientLight;
 	}

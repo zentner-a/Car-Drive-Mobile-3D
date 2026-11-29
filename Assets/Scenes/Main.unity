@@ -201,6 +201,10 @@ MonoBehaviour:
   headlights:
   - {fileID: 1372587365}
   - {fileID: 215404058}
+  catalog: {fileID: 11400000, guid: d34c0f7816064ac7862119d89d2a900b, type: 2}
+  model: {fileID: 919132149155446097, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
+  reflectorCookie: {fileID: 2800000, guid: 86d15c8b991946d29c5602c4e3a3c4dd, type: 3}
+  projectorCookie: {fileID: 2800000, guid: 69908250c4eb45eeb287377e2d5f492e, type: 3}
   sunLight: {fileID: 500000101}
   nightAngleThreshold: 50
 --- !u!1 &330585543
@@ -534,10 +538,10 @@ MonoBehaviour:
   sunriseSunsetColor: {r: 1, g: 0.55, b: 0.3, a: 1}
   nightColor: {r: 0.15, g: 0.2, b: 0.35, a: 1}
   noonAmbient: {r: 0.4, g: 0.4, b: 0.4, a: 1}
-  nightAmbient: {r: 0.05, g: 0.05, b: 0.08, a: 1}
+  nightAmbient: {r: 0.005, g: 0.006, b: 0.009, a: 1}
   updateFogColor: 1
   noonIntensity: 1
-  nightIntensity: 0.1
+  nightIntensity: 0
   timeOfDay: 0.5
 --- !u!1 &800000100
 GameObject:
