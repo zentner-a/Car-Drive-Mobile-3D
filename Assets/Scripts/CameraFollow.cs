@@ -8,6 +8,7 @@ public class CameraFollow : MonoBehaviour
 	[Header("Offset")]
 	[SerializeField] private Vector3 baseOffset = new Vector3(0f, 2f, -5f);
 	[SerializeField] [Tooltip("Additional distance along Z axis (negative = further back)")] private float extraDistance = 0f;
+	[SerializeField] private float lookAheadDistance = 0f;
 
 	[Header("Smoothing")]
 	[SerializeField] private float smoothSpeed = 5f;
@@ -32,7 +33,8 @@ public class CameraFollow : MonoBehaviour
 		Vector3 desiredPosition = target.position + offset;
 		basePosition = Vector3.Lerp(basePosition, desiredPosition, smoothSpeed * Time.deltaTime);
 
-		Quaternion desiredRotation = Quaternion.LookRotation(target.position - basePosition);
+		Vector3 lookTarget = target.position + Vector3.forward * lookAheadDistance;
+		Quaternion desiredRotation = Quaternion.LookRotation(lookTarget - basePosition);
 		transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation, smoothSpeed * Time.deltaTime);
 
 		Vector3 shakeOffset = cameraShake != null ? cameraShake.CurrentOffset : Vector3.zero;

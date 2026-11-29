@@ -296,13 +296,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1, z: -10}
+  m_LocalRotation: {x: 0.38268343, y: 0, z: 0, w: 0.9238795}
+  m_LocalPosition: {x: 0, y: 15.5, z: -8.194824}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 45, y: 0, z: 0}
 --- !u!114 &330585547
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -373,8 +373,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraFollow
   target: {fileID: 228328440}
-  baseOffset: {x: 0, y: 11.7, z: -9.5}
+  baseOffset: {x: 0, y: 15.5, z: -4.8}
   extraDistance: -1.9
+  lookAheadDistance: 8.8
   smoothSpeed: 5
 --- !u!114 &330585550
 MonoBehaviour:
@@ -589,7 +590,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrafficSpawner
   trafficCatalog: {fileID: 11400000, guid: 5f463accba8948ca9e53179227051080, type: 2}
   maxTrafficCars: 5
-  spawnZ: 50
+  spawnZ: 58
   removeZ: -40
   minSpeed: 5
   maxSpeed: 13
@@ -799,7 +800,7 @@ MonoBehaviour:
   roadSegmentPrefab: {fileID: 8991674250681864121, guid: 3d4163f74c170414d84d80f9ea6e1961, type: 3}
   car: {fileID: 228328440}
   segmentLength: 19
-  segmentsAhead: 9
+  segmentsAhead: 3
   removeBehindDistance: 20
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
