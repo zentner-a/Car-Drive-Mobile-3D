@@ -1,0 +1,9 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public sealed class TrafficCarCatalog : ScriptableObject
+{
+	[SerializeField] private GameObject[] models = System.Array.Empty<GameObject>();
+
+	public IReadOnlyList<GameObject> Models => models;
+}

@@ -4,14 +4,26 @@ internal static class CarHitbox
 {
 	public static void FitToModel(BoxCollider collider)
 	{
-		// Используем только геометрию модели, без источников света и частиц.
-		var renderers = collider.GetComponentsInChildren<MeshRenderer>();
-		if (renderers.Length == 0)
+		if (!TryGetModelBounds(collider.transform, out Bounds bounds))
 			return;
 
-		Matrix4x4 worldToCollider = collider.transform.worldToLocalMatrix;
+		collider.center = bounds.center;
+		collider.size = bounds.size;
+	}
+
+	public static bool TryGetModelBounds(Transform root, out Bounds bounds)
+	{
+		// Используем только геометрию модели, без источников света и частиц.
+		var renderers = root.GetComponentsInChildren<MeshRenderer>();
+		if (renderers.Length == 0)
+		{
+			bounds = default;
+			return false;
+		}
+
+		Matrix4x4 worldToCollider = root.worldToLocalMatrix;
 		var first = renderers[0];
-		var bounds = new Bounds(worldToCollider.MultiplyPoint3x4(first.transform.TransformPoint(first.localBounds.center)), Vector3.zero);
+		bounds = new Bounds(worldToCollider.MultiplyPoint3x4(first.transform.TransformPoint(first.localBounds.center)), Vector3.zero);
 		foreach (var renderer in renderers)
 		{
 			Bounds meshBounds = renderer.localBounds;
@@ -28,7 +40,6 @@ internal static class CarHitbox
 			}
 		}
 
-		collider.center = bounds.center;
-		collider.size = bounds.size;
+		return true;
 	}
 }

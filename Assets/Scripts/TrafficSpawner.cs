@@ -3,8 +3,8 @@ using UnityEngine;
 
 public class TrafficSpawner : MonoBehaviour
 {
-	[Header("Префаб трафика")]
-	[SerializeField] private GameObject trafficCarPrefab;
+	[Header("Модели трафика")]
+	[SerializeField] private TrafficCarCatalog trafficCatalog;
 
 	[Header("Настройки")]
 	[SerializeField] private int maxTrafficCars = 4;
@@ -35,7 +35,7 @@ public class TrafficSpawner : MonoBehaviour
 
 	private void Update()
 	{
-		if (player == null || trafficCarPrefab == null)
+		if (player == null || trafficCatalog == null || trafficCatalog.Models.Count == 0)
 			return;
 
 		timer += Time.deltaTime;
@@ -58,16 +58,28 @@ public class TrafficSpawner : MonoBehaviour
 
 	private void Spawn()
 	{
+		var models = trafficCatalog.Models;
+		GameObject prefab = models[Random.Range(0, models.Count)];
+		if (prefab == null || !CarHitbox.TryGetModelBounds(prefab.transform, out Bounds modelBounds))
+			return;
+
 		float positionZ = player.position.z + spawnZ;
 		int firstLane = Random.Range(0, laneX.Length);
 		for (int i = 0; i < laneX.Length; i++)
 		{
 			int lane = (firstLane + i) % laneX.Length;
+			float yaw = laneYRotation != null && lane < laneYRotation.Length ? laneYRotation[lane] : 0f;
+			Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
 			var leader = FindLastCarInLane(lane);
-			if (leader != null && !leader.HasSpawnGap(positionZ))
-				continue;
+			if (leader != null)
+			{
+				var modelToLane = Matrix4x4.TRS(Vector3.zero, rotation, prefab.transform.localScale);
+				float spawnFrontZ = positionZ + TrafficCar.GetZOffsets(modelBounds, modelToLane).x;
+				if (!leader.HasSpawnGap(spawnFrontZ))
+					continue;
+			}
 
-			SpawnInLane(lane, positionZ, leader);
+			SpawnInLane(prefab, lane, positionZ, rotation, leader);
 			return;
 		}
 	}
@@ -83,20 +95,15 @@ public class TrafficSpawner : MonoBehaviour
 		return null;
 	}
 
-	private void SpawnInLane(int lane, float positionZ, TrafficCar leader)
+	private void SpawnInLane(GameObject prefab, int lane, float positionZ, Quaternion rotation, TrafficCar leader)
 	{
-		// Поворот по Y для этой полосы (защита от несовпадения длин массивов)
-		float yRot = 0f;
-		if (laneYRotation != null && laneYRotation.Length > lane)
-			yRot = laneYRotation[lane];
-
 		Vector3 pos = new Vector3(laneX[lane], 0f, positionZ);
-		Quaternion rot = Quaternion.Euler(0f, yRot, 0f);
-		GameObject go = Instantiate(trafficCarPrefab, pos, rot);
+		GameObject go = Instantiate(prefab, pos, rotation);
 		var traffic = go.GetComponent<TrafficCar>();
 		if (traffic == null)
 			traffic = go.AddComponent<TrafficCar>();
 		traffic.speed = Random.Range(minSpeed, maxSpeed);
+		traffic.SetBodyColor(new Color(Random.value, Random.value, Random.value, 1f));
 		traffic.laneIndex = lane;
 		traffic.Follow(leader);
 		activeCars.Add(traffic);

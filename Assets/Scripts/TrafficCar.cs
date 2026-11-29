@@ -13,8 +13,11 @@ public class TrafficCar : MonoBehaviour
 	[SerializeField] private float crashDuration = 1f;
 
 	private const float FollowingGap = 0.5f;
+	private const string BodyPaintName = "BodyPaint";
+	private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 	private BoxCollider hitbox;
 	private Rigidbody body;
+	private Material bodyPaint;
 	private TrafficCar leader;
 	private float minZOffset;
 	private float maxZOffset;
@@ -34,6 +37,9 @@ public class TrafficCar : MonoBehaviour
 		hitbox.isTrigger = true;
 		CarHitbox.FitToModel(hitbox);
 
+		foreach (var lamp in GetComponentsInChildren<Light>())
+			lamp.enabled = false;
+
 		body = GetComponent<Rigidbody>();
 		if (body == null)
 			body = gameObject.AddComponent<Rigidbody>();
@@ -41,20 +47,57 @@ public class TrafficCar : MonoBehaviour
 		body.useGravity = false;
 		body.interpolation = RigidbodyInterpolation.Interpolate;
 
-		Matrix4x4 localToWorld = transform.localToWorldMatrix;
-		Vector3 halfSize = hitbox.size * 0.5f;
+		Vector2 zOffsets = GetZOffsets(new Bounds(hitbox.center, hitbox.size), transform.localToWorldMatrix);
+		minZOffset = zOffsets.x;
+		maxZOffset = zOffsets.y;
+	}
+
+	internal void SetBodyColor(Color srgbColor)
+	{
+		if (bodyPaint == null)
+		{
+			foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
+			{
+				var materials = renderer.sharedMaterials;
+				bool changed = false;
+				for (int i = 0; i < materials.Length; i++)
+				{
+					var source = materials[i];
+					if (source == null || source.name != BodyPaintName || !source.HasProperty(BaseColor))
+						continue;
+
+					bodyPaint ??= new Material(source);
+					materials[i] = bodyPaint;
+					changed = true;
+				}
+				if (changed)
+					renderer.sharedMaterials = materials;
+			}
+		}
+
+		if (bodyPaint != null)
+			bodyPaint.SetColor(BaseColor, srgbColor);
+	}
+
+	private void OnDestroy()
+	{
+		if (bodyPaint != null)
+			Destroy(bodyPaint);
+	}
+
+	internal static Vector2 GetZOffsets(Bounds bounds, Matrix4x4 localToWorld)
+	{
+		Vector3 halfSize = bounds.extents;
 		float halfLength = Mathf.Abs(localToWorld.m20) * halfSize.x
 			+ Mathf.Abs(localToWorld.m21) * halfSize.y
 			+ Mathf.Abs(localToWorld.m22) * halfSize.z;
-		float centerZ = localToWorld.MultiplyVector(hitbox.center).z;
-		minZOffset = centerZ - halfLength;
-		maxZOffset = centerZ + halfLength;
+		float centerZ = localToWorld.MultiplyVector(bounds.center).z;
+		return new Vector2(centerZ - halfLength, centerZ + halfLength);
 	}
 
-	internal bool HasSpawnGap(float spawnPositionZ)
+	internal bool HasSpawnGap(float spawnFrontZ)
 	{
-		// Машины на одной полосе имеют одинаковую модель и поворот.
-		return spawnPositionZ + minZOffset >= body.position.z + maxZOffset + FollowingGap;
+		return spawnFrontZ >= body.position.z + maxZOffset + FollowingGap;
 	}
 
 	internal void Follow(TrafficCar carAhead)
