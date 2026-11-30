@@ -11,6 +11,7 @@ public class CarController : MonoBehaviour
 	[Header("Lanes")]
 	[SerializeField] private int laneCount = 3;
 	[SerializeField] private float laneWidth = 3.5f;
+	[SerializeField] [Range(0.35f, 1f)] private float gravelSpeedMultiplier = 0.7f;
 
 	[Header("Visual")]
 	[SerializeField] [Tooltip("Смещение визуала машины относительно центра полосы, если pivot модели в FBX не по центру.")] private float visualCenterOffset = 0f;
@@ -22,6 +23,14 @@ public class CarController : MonoBehaviour
 
 	private int currentLaneIndex;
 	private float targetX;
+	private int roadSlot = 1;
+	private float roadSpeed;
+	private float hitboxCenterX;
+	private float halfCarWidth;
+	private float frontOffset;
+	private float rearOffset;
+	internal RoadGenerator VariableRoad { get; private set; }
+	internal float MinimumForwardSpeed => forwardSpeed * gravelSpeedMultiplier;
 
 	private SwipeInput subscribedInput;
 	private BoxCollider hitbox;
@@ -114,8 +123,105 @@ public class CarController : MonoBehaviour
 		}
 
 		Vector3 position = body.position;
+		if (VariableRoad != null && !UpdateRoadPosition(position.x))
+			return;
 		position.x = Mathf.MoveTowards(position.x, targetX, laneChangeSpeed * Time.fixedDeltaTime);
 		body.MovePosition(position);
+	}
+
+	internal void BindRoad(RoadGenerator road)
+	{
+		VariableRoad = road;
+		hitboxCenterX = hitbox.center.x * transform.lossyScale.x;
+		halfCarWidth = hitbox.size.x * Mathf.Abs(transform.lossyScale.x) * 0.5f;
+		frontOffset = (hitbox.center.z + hitbox.size.z * 0.5f) * transform.lossyScale.z;
+		rearOffset = (hitbox.center.z - hitbox.size.z * 0.5f) * transform.lossyScale.z;
+		ResetRoadPosition();
+	}
+
+	private void ResetRoadPosition()
+	{
+		roadSlot = 1;
+		roadSpeed = forwardSpeed;
+		double distance = VariableRoad.PlayerDistance;
+		targetX = VariableRoad.RunAt(distance).Sample(distance).LaneX(roadSlot) - hitboxCenterX;
+		Vector3 position = body.position;
+		position.x = targetX;
+		body.position = position;
+		transform.position = position;
+	}
+
+	private bool UpdateRoadPosition(float rootX)
+	{
+		double distance = VariableRoad.PlayerDistance;
+		double front = distance + frontOffset;
+		double previousFront = VariableRoad.PreviousPlayerDistance + frontOffset;
+		RoadRun frontRun = VariableRoad.RunAt(front);
+		RoadCrossSection frontSlice = frontRun.Sample(front);
+		RoadCrossSection slice = VariableRoad.RunAt(distance).Sample(distance);
+		float center = rootX + hitboxCenterX;
+		float closing = frontRun.Layout.ClosingOffset;
+
+		if (center - halfCarWidth < RoadLayout.MedianBarrierHalfWidth && IsMedianAlongCar(frontSlice))
+		{
+			Crash();
+			return false;
+		}
+
+		if (!frontRun.Layout.SwapsOuterLaneAndShoulder && closing >= 0f &&
+			previousFront < frontRun.Start + closing && front >= frontRun.Start + closing)
+		{
+			float retainedEdge = frontSlice.MedianHalfWidth + frontRun.Layout.To.LanesPerSide * RoadLayout.LaneWidth;
+			if (Mathf.Abs(center) + halfCarWidth > retainedEdge && frontRun.Layout.ClosingBarrierOffset >= 0f)
+			{
+				Crash();
+				return false;
+			}
+
+			if (Mathf.Abs(center) > retainedEdge)
+				roadSlot = center > 0f ? RoadLayout.Shoulder : -RoadLayout.Shoulder;
+			else if (!frontSlice.FitsLane(roadSlot, halfCarWidth * 2f))
+				roadSlot = FindRoadSlot(frontSlice, center, 0, false);
+		}
+
+		RoadRun run = VariableRoad.RunAt(distance);
+		bool beforeClosing = run.Layout.Narrows && distance < run.Start + run.Layout.ClosingOffset;
+		roadSlot = slice.ResolvePlayerSlot(roadSlot);
+		if (!beforeClosing && !slice.FitsPlayerSlot(roadSlot, halfCarWidth * 2f))
+			roadSlot = FindRoadSlot(slice, center, 0, true);
+
+		targetX = slice.PlayerSlotX(roadSlot) - hitboxCenterX;
+		float nextCenter = Mathf.MoveTowards(center, targetX + hitboxCenterX, laneChangeSpeed * Time.fixedDeltaTime);
+		roadSpeed = slice.IsGravel(nextCenter) ? MinimumForwardSpeed : forwardSpeed;
+		return true;
+	}
+
+	private bool IsMedianAlongCar(RoadCrossSection front)
+	{
+		double rearDistance = VariableRoad.PlayerDistance + rearOffset;
+		return front.HasMedianBarrier || VariableRoad.RunAt(rearDistance).Sample(rearDistance).HasMedianBarrier;
+	}
+
+	private int FindRoadSlot(RoadCrossSection slice, float x, int direction, bool includeShoulder, bool blockOncoming = false)
+	{
+		float bestDistance = float.PositiveInfinity;
+		int bestSlot = direction == 0 ? 1 : roadSlot;
+		for (int slot = -RoadLayout.Shoulder; slot <= RoadLayout.Shoulder; slot++)
+		{
+			if (slot == 0 || (slot < 0 && (slice.HasMedianBarrier || blockOncoming)) ||
+				(!includeShoulder && Mathf.Abs(slot) == RoadLayout.Shoulder) ||
+				!slice.FitsPlayerSlot(slot, halfCarWidth * 2f))
+				continue;
+
+			float delta = slice.PlayerSlotX(slot) - x;
+			float candidateDistance = Mathf.Abs(delta);
+			if ((direction == 0 || delta * direction > 0.001f) && candidateDistance < bestDistance)
+			{
+				bestDistance = candidateDistance;
+				bestSlot = slot;
+			}
+		}
+		return bestSlot;
 	}
 
 	private void ConnectInput()
@@ -135,7 +241,16 @@ public class CarController : MonoBehaviour
 		if (!other.TryGetComponent<TrafficCar>(out var traffic))
 			return;
 
+		double distance = VariableRoad != null ? VariableRoad.PlayerDistance : 0d;
+		if (!traffic.TravelsForward && VariableRoad != null && VariableRoad.RunAt(distance).Sample(distance).HasMedianBarrier)
+			return;
+
 		traffic.StartCrashEffect();
+		Crash();
+	}
+
+	private void Crash()
+	{
 		if (isCrashed)
 			return;
 
@@ -199,6 +314,16 @@ public class CarController : MonoBehaviour
 
 	public void ChangeLane(int direction)
 	{
+		if (isCrashed)
+			return;
+		if (VariableRoad != null)
+		{
+			double distance = VariableRoad.PlayerDistance + frontOffset;
+			RoadCrossSection slice = VariableRoad.RunAt(distance).Sample(distance);
+			roadSlot = FindRoadSlot(slice, slice.PlayerSlotX(roadSlot), direction, true, IsMedianAlongCar(slice));
+			return;
+		}
+
 		int newLane = currentLaneIndex + direction;
 		newLane = Mathf.Clamp(newLane, 0, laneCount - 1);
 
@@ -230,6 +355,12 @@ public class CarController : MonoBehaviour
 		// Переподключаем ввод
 		ConnectInput();
 
+		if (VariableRoad != null)
+		{
+			ResetRoadPosition();
+			return;
+		}
+
 		currentLaneIndex = laneCount / 2;
 		targetX = GetLaneX(currentLaneIndex);
 		targetX = Mathf.Clamp(targetX, -maxSideOffset, maxSideOffset);
@@ -238,8 +369,8 @@ public class CarController : MonoBehaviour
 		body.position = pos;
 	}
 
-	public int CurrentLane => currentLaneIndex;
-	public float ForwardSpeed => forwardSpeed;
+	public int CurrentLane => VariableRoad != null ? roadSlot : currentLaneIndex;
+	public float ForwardSpeed => VariableRoad != null ? roadSpeed : forwardSpeed;
 
 	private static bool IsTagDefined(string tagName)
 	{

@@ -23,6 +23,7 @@ public class TrafficCar : MonoBehaviour
 	private Rigidbody body;
 	private Material bodyPaint;
 	private CarController road;
+	private RoadGenerator variableRoad;
 	private TrafficCar leader;
 	private float direction;
 	private float minZOffset;
@@ -32,7 +33,8 @@ public class TrafficCar : MonoBehaviour
 	private Coroutine crashRoutine;
 	internal bool IsBraking { get; private set; }
 	internal bool TravelsForward => direction > 0f;
-	private float RoadScrollSpeed => road != null ? road.ForwardSpeed : (TravelsForward ? speed : 0f);
+	private float RoadScrollSpeed => variableRoad != null ? variableRoad.ScrollSpeed :
+		road != null ? road.ForwardSpeed : (TravelsForward ? speed : 0f);
 	private float CruiseSpeed => GetRoadSpeed(speed);
 
 	private void Awake()
@@ -123,12 +125,27 @@ public class TrafficCar : MonoBehaviour
 	}
 
 	private float GetRoadSpeed(float configuredSpeed) =>
-		Mathf.Max(0f, TravelsForward ? RoadScrollSpeed - configuredSpeed : configuredSpeed);
+		Mathf.Max(0f, variableRoad == null && TravelsForward ? RoadScrollSpeed - configuredSpeed : configuredSpeed);
 
-	internal void SetupMovement(CarController roadController)
+	internal void SetupMovement(CarController roadController, RoadGenerator currentRoad = null)
 	{
 		road = roadController;
+		variableRoad = currentRoad;
 		currentSpeed = CruiseSpeed;
+		if (variableRoad != null)
+		{
+			Vector3 position = body.position;
+			position.x = GetRoadX(position.z);
+			body.position = position;
+			transform.position = position;
+		}
+	}
+
+	private float GetRoadX(float worldZ)
+	{
+		double distance = variableRoad.DistanceAt(worldZ);
+		float centerOffset = hitbox.center.x * transform.lossyScale.x * direction;
+		return variableRoad.RunAt(distance).Sample(distance).LaneX(laneIndex) - centerOffset;
 	}
 
 	internal void Follow(TrafficCar carAhead) => leader = carAhead;
@@ -157,6 +174,8 @@ public class TrafficCar : MonoBehaviour
 		currentSpeed = nextSpeed;
 		IsBraking = (previousSpeed - currentSpeed) / deltaTime >= 0.2f;
 		position.z = stoppedZ + direction * currentSpeed * deltaTime;
+		if (variableRoad != null)
+			position.x = GetRoadX(position.z);
 		body.MovePosition(position);
 	}
 

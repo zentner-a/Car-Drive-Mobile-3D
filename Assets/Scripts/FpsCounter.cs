@@ -15,6 +15,14 @@ public class FpsCounter : MonoBehaviour
 	private float elapsedTime;
 	private float fps;
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+	private static void SetAndroidFrameRate()
+	{
+		Application.targetFrameRate = 60;
+	}
+#endif
+
 	private void Update()
 	{
 		if (!showFps)

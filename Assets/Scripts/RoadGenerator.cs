@@ -1,22 +1,56 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
+[DefaultExecutionOrder(-100)]
 public class RoadGenerator : MonoBehaviour
 {
 	[Header("References")]
-	[SerializeField] private GameObject roadSegmentPrefab;
 	[SerializeField] private Transform car;
 
-	[Header("Settings")]
+	[Header("Prefab mode")]
+	[SerializeField] private GameObject roadSegmentPrefab;
 	[SerializeField] private float segmentLength = 8f;
 	[SerializeField] private int segmentsAhead = 10;
 	[SerializeField] private float removeBehindDistance = 20f;
+
+	[Header("Variable width")]
+	[SerializeField] private bool variableWidth;
+	[SerializeField] private int routeSeed;
+	[SerializeField] private float minimumStraightLength = 350f;
+	[SerializeField] private float maximumStraightLength = 650f;
+	[SerializeField] private float transitionLength = 100f;
+	[SerializeField] private Shader surfaceShader;
+	[SerializeField] private Material fieldMaterial;
+	[SerializeField] private Material asphaltMaterial;
+	[SerializeField] private Material gravelMaterial;
+	[SerializeField] private Material markingsMaterial;
+	[SerializeField] private Material barrierMaterial;
+
+	private const float TileLength = 25f;
+	private const float VisibleAhead = 180f;
+	private const float VisibleBehind = 50f;
+	private readonly Queue<(MeshFilter Filter, double Distance)> tiles = new();
+	private readonly Stack<MeshFilter> tilePool = new();
+	private readonly Dictionary<(int From, int To, int Tile), Mesh> meshes = new();
+	private readonly List<Material> generatedMaterials = new();
+	private RoadRoute route;
+	private Material[] surfaceMaterials;
+	private float playerZ;
+	private double nextTileDistance;
+
+	internal double PlayerDistance { get; private set; }
+	internal double PreviousPlayerDistance { get; private set; }
+	internal float ScrollSpeed { get; private set; }
 
 	private readonly List<GameObject> activeSegments = new List<GameObject>();
 	private CarController carController;
 
 	private void Awake()
 	{
+		if (variableWidth)
+			return;
+
 		if (roadSegmentPrefab == null || car == null || segmentLength <= 0f ||
 			float.IsNaN(segmentLength) || float.IsInfinity(segmentLength) || segmentsAhead <= 0)
 		{
@@ -43,8 +77,65 @@ public class RoadGenerator : MonoBehaviour
 		}
 	}
 
+	private void Start()
+	{
+		if (!variableWidth)
+			return;
+
+		if (car == null || !car.TryGetComponent(out carController) || surfaceShader == null)
+		{
+			Debug.LogError("[RoadGenerator] Variable width requires a player and a surface shader.", this);
+			enabled = false;
+			return;
+		}
+
+		playerZ = car.position.z;
+		route = new RoadRoute(routeSeed == 0 ? System.Environment.TickCount : routeSeed, TileLength,
+			minimumStraightLength, maximumStraightLength, transitionLength);
+		surfaceMaterials = new[]
+		{
+			Surface(fieldMaterial, new Color(0.34f, 0.42f, 0.23f)),
+			Surface(asphaltMaterial, new Color(0.25f, 0.26f, 0.27f)),
+			Surface(gravelMaterial, new Color(0.58f, 0.46f, 0.32f)),
+			Surface(markingsMaterial, new Color(0.96f, 0.95f, 0.88f)),
+			Surface(barrierMaterial, new Color(0.66f, 0.71f, 0.73f))
+		};
+		nextTileDistance = -VisibleBehind;
+		carController.BindRoad(this);
+		DrawRoad(0d);
+	}
+
+	private Material Surface(Material assigned, Color color)
+	{
+		if (assigned != null)
+			return assigned;
+		var material = new Material(surfaceShader) { color = color };
+		material.SetFloat("_Smoothness", 0.12f);
+		generatedMaterials.Add(material);
+		return material;
+	}
+
+	private void FixedUpdate()
+	{
+		if (route == null)
+			return;
+		PreviousPlayerDistance = PlayerDistance;
+		ScrollSpeed = carController.ForwardSpeed;
+		PlayerDistance += ScrollSpeed * Time.fixedDeltaTime;
+	}
+
 	private void Update()
 	{
+		if (route != null)
+		{
+			if (Time.fixedDeltaTime > 0f)
+			{
+				float interpolation = Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime);
+				DrawRoad(PreviousPlayerDistance + (PlayerDistance - PreviousPlayerDistance) * interpolation);
+			}
+			return;
+		}
+
 		if (car == null)
 			return;
 
@@ -76,6 +167,71 @@ public class RoadGenerator : MonoBehaviour
 		}
 
 		RemoveOldSegment(carZ);
+	}
+
+	internal double DistanceAt(float worldZ) => PlayerDistance + (worldZ - playerZ);
+
+	internal RoadRun RunAt(double distance) => route.At(distance);
+
+	internal bool TryGetTrafficSpawn(float worldZ, float travelDistance, int lane, float requiredWidth, out float x)
+	{
+		double distance = DistanceAt(worldZ);
+		x = route.At(distance).Sample(distance).LaneX(lane);
+		return route.FitsTrafficLane(distance + Mathf.Min(0f, travelDistance) - 5f,
+			distance + Mathf.Max(0f, travelDistance) + 5f, lane, requiredWidth);
+	}
+
+	private void DrawRoad(double distance)
+	{
+		while (tiles.Count > 0 && tiles.Peek().Distance + TileLength < distance - VisibleBehind)
+		{
+			MeshFilter filter = tiles.Dequeue().Filter;
+			filter.gameObject.SetActive(false);
+			tilePool.Push(filter);
+		}
+
+		while (nextTileDistance < distance + VisibleAhead)
+		{
+			RoadRun run = route.At(nextTileDistance);
+			RoadLayout layout = run.Layout;
+			float offset = layout.IsTransition ? (float)(nextTileDistance - run.Start) : 0f;
+			var key = (layout.From.Key, layout.To.Key, Mathf.RoundToInt(offset / TileLength));
+			if (!meshes.TryGetValue(key, out Mesh mesh))
+			{
+				mesh = RoadSectionMesh.Build(layout, offset, TileLength);
+				meshes.Add(key, mesh);
+			}
+
+			MeshFilter filter = tilePool.Count > 0 ? tilePool.Pop() : CreateTile();
+			filter.sharedMesh = mesh;
+			filter.transform.position = new Vector3(0f, 0f, playerZ + (float)(nextTileDistance - distance));
+			filter.gameObject.SetActive(true);
+			tiles.Enqueue((filter, nextTileDistance));
+			nextTileDistance += TileLength;
+		}
+
+		foreach (var tile in tiles)
+			tile.Filter.transform.position = new Vector3(0f, 0f, playerZ + (float)(tile.Distance - distance));
+
+		route.ForgetBefore(distance - VisibleBehind - TileLength * 2f);
+	}
+
+	private MeshFilter CreateTile()
+	{
+		var tile = new GameObject("Road section", typeof(MeshFilter), typeof(MeshRenderer));
+		tile.transform.SetParent(transform, false);
+		var renderer = tile.GetComponent<MeshRenderer>();
+		renderer.sharedMaterials = surfaceMaterials;
+		renderer.shadowCastingMode = ShadowCastingMode.Off;
+		return tile.GetComponent<MeshFilter>();
+	}
+
+	private void OnDestroy()
+	{
+		foreach (Mesh mesh in meshes.Values)
+			Destroy(mesh);
+		foreach (Material material in generatedMaterials)
+			Destroy(material);
 	}
 
 	private float GetFurthestSegmentZ()

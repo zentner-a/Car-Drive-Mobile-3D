@@ -69,6 +69,12 @@ public class TrafficSpawner : MonoBehaviour
 		if (prefab == null || !CarHitbox.TryGetModelBounds(prefab.transform, out Bounds modelBounds))
 			return;
 
+		if (playerController.VariableRoad != null)
+		{
+			SpawnOnVariableRoad(prefab, modelBounds);
+			return;
+		}
+
 		float positionZ = playerController.transform.position.z + spawnZ;
 		float speed = Random.Range(minSpeed, maxSpeed);
 		int firstLane = Random.Range(0, laneX.Length);
@@ -86,7 +92,45 @@ public class TrafficSpawner : MonoBehaviour
 					continue;
 			}
 
-			SpawnInLane(prefab, lane, positionZ, rotation, previous, speed);
+			SpawnInLane(prefab, lane, laneX[lane], positionZ, rotation, previous, speed);
+			return;
+		}
+	}
+
+	private void SpawnOnVariableRoad(GameObject prefab, Bounds modelBounds)
+	{
+		const int MaximumLanesPerDirection = RoadLayout.MaxLanesPerSide;
+		float positionZ = playerController.transform.position.z + spawnZ;
+		float playerMinimumSpeed = Mathf.Max(0.1f, playerController.MinimumForwardSpeed);
+		float requiredWidth = modelBounds.size.x * Mathf.Abs(prefab.transform.localScale.x) + 0.25f;
+		int firstLane = Random.Range(0, MaximumLanesPerDirection * 2);
+
+		for (int i = 0; i < MaximumLanesPerDirection * 2; i++)
+		{
+			int laneOrder = (firstLane + i) % (MaximumLanesPerDirection * 2);
+			bool oncoming = laneOrder < MaximumLanesPerDirection;
+			int lane = oncoming ? -(laneOrder + 1) : laneOrder - MaximumLanesPerDirection + 1;
+			float randomSpeed = Random.Range(minSpeed, maxSpeed);
+			float speed = oncoming ? randomSpeed : Mathf.Min(randomSpeed, playerMinimumSpeed * 0.6f);
+			float relativeSpeed = playerMinimumSpeed + (oncoming ? speed : -speed);
+			float travelDistance = (spawnZ - removeZ + 8f) * speed / relativeSpeed + 4f;
+			travelDistance = oncoming ? -travelDistance : travelDistance;
+
+			if (!playerController.VariableRoad.TryGetTrafficSpawn(
+				positionZ, travelDistance, lane, requiredWidth, out float laneX))
+				continue;
+
+			var previous = FindFarthestCarInLane(lane);
+			Quaternion rotation = Quaternion.Euler(0f, oncoming ? 180f : 0f, 0f);
+			if (previous != null)
+			{
+				var modelToLane = Matrix4x4.TRS(Vector3.zero, rotation, prefab.transform.localScale);
+				float spawnNearZ = positionZ + TrafficCar.GetZOffsets(modelBounds, modelToLane).x;
+				if (!previous.HasSpawnGap(spawnNearZ, speed))
+					continue;
+			}
+
+			SpawnInLane(prefab, lane, laneX, positionZ, rotation, previous, speed);
 			return;
 		}
 	}
@@ -104,19 +148,20 @@ public class TrafficSpawner : MonoBehaviour
 		return farthest;
 	}
 
-	private void SpawnInLane(GameObject prefab, int lane, float positionZ, Quaternion rotation, TrafficCar previous, float speed)
+	private void SpawnInLane(GameObject prefab, int lane, float x, float positionZ, Quaternion rotation,
+		TrafficCar previous, float speed)
 	{
-		Vector3 pos = new Vector3(laneX[lane], 0f, positionZ);
+		Vector3 pos = new Vector3(x, 0f, positionZ);
 		GameObject go = Instantiate(prefab, pos, rotation);
 		var traffic = go.GetComponent<TrafficCar>();
 		if (traffic == null)
 			traffic = go.AddComponent<TrafficCar>();
+		traffic.laneIndex = lane;
 		traffic.speed = speed;
-		traffic.SetupMovement(playerController);
+		traffic.SetupMovement(playerController, playerController.VariableRoad);
 		traffic.SetBodyColor(new Color(Random.value, Random.value, Random.value, 1f));
 		if (playerHeadlights != null)
 			playerHeadlights.CreateForTraffic(prefab, go);
-		traffic.laneIndex = lane;
 		if (traffic.TravelsForward)
 		{
 			if (previous != null)
