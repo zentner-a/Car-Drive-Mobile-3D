@@ -12,20 +12,36 @@ public class TrafficCar : MonoBehaviour
 	[SerializeField] private float bounceBackDistance = 2f;
 	[SerializeField] private float crashDuration = 1f;
 
-	private const float FollowingGap = 0.5f;
+	private const float MinimumFollowingGap = 2.5f;
+	private const float FollowingHeadway = 0.55f;
+	private const float FollowingResponseTime = 1.4f;
+	private const float Acceleration = 2.2f;
+	private const float Braking = 3f;
 	private const string BodyPaintName = "BodyPaint";
 	private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 	private BoxCollider hitbox;
 	private Rigidbody body;
 	private Material bodyPaint;
+	private CarController road;
 	private TrafficCar leader;
+	private float direction;
 	private float minZOffset;
 	private float maxZOffset;
+	private float currentSpeed;
 	private bool isCrashed = false;
 	private Coroutine crashRoutine;
+	internal bool IsBraking { get; private set; }
+	internal bool TravelsForward => direction > 0f;
+	private float RoadScrollSpeed => road != null ? road.ForwardSpeed : (TravelsForward ? speed : 0f);
+	private float CruiseSpeed => GetRoadSpeed(speed);
 
 	private void Awake()
 	{
+		direction = transform.forward.z < 0f ? -1f : 1f;
+		currentSpeed = CruiseSpeed;
+		if (GetComponent<TrafficBrakeLights>() == null)
+			gameObject.AddComponent<TrafficBrakeLights>();
+
 		// Назначаем тег Traffic, если он существует в проекте; иначе пропускаем,
 		// чтобы не падать с ошибкой "Tag is not defined".
 		if (IsTagDefined("Traffic"))
@@ -95,15 +111,27 @@ public class TrafficCar : MonoBehaviour
 		return new Vector2(centerZ - halfLength, centerZ + halfLength);
 	}
 
-	internal bool HasSpawnGap(float spawnFrontZ)
+	internal bool HasSpawnGap(float spawnNearZ, float spawnSpeed)
 	{
-		return spawnFrontZ >= body.position.z + maxZOffset + FollowingGap;
+		float otherSpeed = GetRoadSpeed(spawnSpeed);
+		float leaderSpeed = TravelsForward ? otherSpeed : currentSpeed;
+		float followerSpeed = TravelsForward ? currentSpeed : otherSpeed;
+		float closingSpeed = Mathf.Max(0f, followerSpeed - leaderSpeed);
+		float brakingDistance = closingSpeed * closingSpeed / (2f * Braking);
+		float approachGap = Mathf.Max(brakingDistance, closingSpeed * FollowingResponseTime);
+		return spawnNearZ - WorldZBounds.y >= GetDesiredGap(leaderSpeed) + approachGap;
 	}
 
-	internal void Follow(TrafficCar carAhead)
+	private float GetRoadSpeed(float configuredSpeed) =>
+		Mathf.Max(0f, TravelsForward ? RoadScrollSpeed - configuredSpeed : configuredSpeed);
+
+	internal void SetupMovement(CarController roadController)
 	{
-		leader = carAhead;
+		road = roadController;
+		currentSpeed = CruiseSpeed;
 	}
+
+	internal void Follow(TrafficCar carAhead) => leader = carAhead;
 
 	private void FixedUpdate()
 	{
@@ -111,15 +139,52 @@ public class TrafficCar : MonoBehaviour
 			return;
 
 		Vector3 position = body.position;
-		float nextZ = position.z - speed * Time.fixedDeltaTime;
+		float targetSpeed = leader == null ? CruiseSpeed : GetFollowingSpeed();
+		float previousSpeed = currentSpeed;
+		float acceleration = targetSpeed < currentSpeed ? Braking : Acceleration;
+		float deltaTime = Time.fixedDeltaTime;
+		float nextSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, acceleration * deltaTime);
+
+		// Торможение считаем относительно дороги, а прокрутку вычитаем при перемещении кузова.
+		float stoppedZ = position.z - RoadScrollSpeed * deltaTime;
 		if (leader != null)
 		{
-			// Берём текущую заднюю границу: лидер за этот шаг может уйти дальше по -Z.
-			float followingZ = leader.body.position.z + leader.maxZOffset - minZOffset + FollowingGap;
-			nextZ = Mathf.Max(nextZ, Mathf.Min(followingZ, position.z));
+			float safeZ = leader.RearZ + leader.WorldVelocityZ * deltaTime - FrontOffset;
+			float safeTravel = Mathf.Max(0f, direction * (safeZ - stoppedZ) - MinimumFollowingGap);
+			nextSpeed = Mathf.Min(nextSpeed, safeTravel / deltaTime);
 		}
-		position.z = nextZ;
+
+		currentSpeed = nextSpeed;
+		IsBraking = (previousSpeed - currentSpeed) / deltaTime >= 0.2f;
+		position.z = stoppedZ + direction * currentSpeed * deltaTime;
 		body.MovePosition(position);
+	}
+
+	private float FrontOffset => TravelsForward ? maxZOffset : minZOffset;
+	private float WorldVelocityZ => isCrashed ? 0f : direction * currentSpeed - RoadScrollSpeed;
+
+	private Vector2 WorldZBounds => isCrashed
+		? GetZOffsets(new Bounds(hitbox.center, hitbox.size), transform.localToWorldMatrix) + Vector2.one * transform.position.z
+		: new Vector2(minZOffset, maxZOffset) + Vector2.one * body.position.z;
+
+	private float RearZ
+	{
+		get
+		{
+			Vector2 bounds = WorldZBounds;
+			return TravelsForward ? bounds.x : bounds.y;
+		}
+	}
+
+	private float GetFollowingSpeed()
+	{
+		float gap = direction * (leader.RearZ - (body.position.z + FrontOffset));
+		return Mathf.Clamp(leader.currentSpeed + (gap - GetDesiredGap(leader.currentSpeed)) / FollowingResponseTime, 0f, CruiseSpeed);
+	}
+
+	private static float GetDesiredGap(float roadSpeed)
+	{
+		return MinimumFollowingGap + FollowingHeadway * roadSpeed;
 	}
 
 	internal void StartCrashEffect()
@@ -128,6 +193,8 @@ public class TrafficCar : MonoBehaviour
 			return;
 
 		isCrashed = true;
+		currentSpeed = 0f;
+		IsBraking = false;
 
 		// Отключаем коллайдер, чтобы не было повторных срабатываний
 		hitbox.enabled = false;

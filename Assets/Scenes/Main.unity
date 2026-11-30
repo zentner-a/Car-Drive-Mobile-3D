@@ -589,12 +589,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrafficSpawner
   trafficCatalog: {fileID: 11400000, guid: 5f463accba8948ca9e53179227051080, type: 2}
-  maxTrafficCars: 5
+  maxTrafficCars: 9
+  spawnInterval: 1.5
   spawnZ: 74
   removeZ: -40
   minSpeed: 5
   maxSpeed: 13
-  spawnInterval: 2.5
   laneX:
   - -2.4
   - 0

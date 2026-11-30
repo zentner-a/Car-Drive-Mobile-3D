@@ -6,13 +6,15 @@ public class TrafficSpawner : MonoBehaviour
 	[Header("Модели трафика")]
 	[SerializeField] private TrafficCarCatalog trafficCatalog;
 
+	[Header("Плотность трафика")]
+	[SerializeField] [Tooltip("Максимальное число машин трафика в сцене.")] private int maxTrafficCars = 9;
+	[SerializeField] [Tooltip("Интервал между попытками появления машин в секундах.")] private float spawnInterval = 1.5f;
+
 	[Header("Настройки")]
-	[SerializeField] private int maxTrafficCars = 4;
 	[SerializeField] private float spawnZ = 90f;
 	[SerializeField] private float removeZ = -40f;
 	[SerializeField] private float minSpeed = 6f;
 	[SerializeField] private float maxSpeed = 12f;
-	[SerializeField] private float spawnInterval = 2.5f;
 
 	[Header("Полоса движения (X)")]
 	[Tooltip("0 — левая встречная, 1 — центр, 2 — правая")]
@@ -24,7 +26,7 @@ public class TrafficSpawner : MonoBehaviour
 
 	private readonly List<TrafficCar> activeCars = new List<TrafficCar>();
 	private float timer;
-	private Transform player;
+	private CarController playerController;
 	private CarHeadlights playerHeadlights;
 
 	private void Awake()
@@ -32,14 +34,14 @@ public class TrafficSpawner : MonoBehaviour
 		var car = FindObjectOfType<CarController>();
 		if (car != null)
 		{
-			player = car.transform;
+			playerController = car;
 			playerHeadlights = car.GetComponent<CarHeadlights>();
 		}
 	}
 
 	private void Update()
 	{
-		if (player == null || trafficCatalog == null || trafficCatalog.Models.Count == 0)
+		if (playerController == null || trafficCatalog == null || trafficCatalog.Models.Count == 0)
 			return;
 
 		timer += Time.deltaTime;
@@ -67,51 +69,63 @@ public class TrafficSpawner : MonoBehaviour
 		if (prefab == null || !CarHitbox.TryGetModelBounds(prefab.transform, out Bounds modelBounds))
 			return;
 
-		float positionZ = player.position.z + spawnZ;
+		float positionZ = playerController.transform.position.z + spawnZ;
+		float speed = Random.Range(minSpeed, maxSpeed);
 		int firstLane = Random.Range(0, laneX.Length);
 		for (int i = 0; i < laneX.Length; i++)
 		{
 			int lane = (firstLane + i) % laneX.Length;
 			float yaw = laneYRotation != null && lane < laneYRotation.Length ? laneYRotation[lane] : 0f;
 			Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
-			var leader = FindLastCarInLane(lane);
-			if (leader != null)
+			var previous = FindFarthestCarInLane(lane);
+			if (previous != null)
 			{
 				var modelToLane = Matrix4x4.TRS(Vector3.zero, rotation, prefab.transform.localScale);
-				float spawnFrontZ = positionZ + TrafficCar.GetZOffsets(modelBounds, modelToLane).x;
-				if (!leader.HasSpawnGap(spawnFrontZ))
+				float spawnNearZ = positionZ + TrafficCar.GetZOffsets(modelBounds, modelToLane).x;
+				if (!previous.HasSpawnGap(spawnNearZ, speed))
 					continue;
 			}
 
-			SpawnInLane(prefab, lane, positionZ, rotation, leader);
+			SpawnInLane(prefab, lane, positionZ, rotation, previous, speed);
 			return;
 		}
 	}
 
-	private TrafficCar FindLastCarInLane(int lane)
+	private TrafficCar FindFarthestCarInLane(int lane)
 	{
-		for (int i = activeCars.Count - 1; i >= 0; i--)
+		TrafficCar farthest = null;
+		for (int i = 0; i < activeCars.Count; i++)
 		{
 			var traffic = activeCars[i];
-			if (traffic != null && traffic.laneIndex == lane)
-				return traffic;
+			if (traffic != null && traffic.laneIndex == lane &&
+				(farthest == null || traffic.transform.position.z > farthest.transform.position.z))
+				farthest = traffic;
 		}
-		return null;
+		return farthest;
 	}
 
-	private void SpawnInLane(GameObject prefab, int lane, float positionZ, Quaternion rotation, TrafficCar leader)
+	private void SpawnInLane(GameObject prefab, int lane, float positionZ, Quaternion rotation, TrafficCar previous, float speed)
 	{
 		Vector3 pos = new Vector3(laneX[lane], 0f, positionZ);
 		GameObject go = Instantiate(prefab, pos, rotation);
 		var traffic = go.GetComponent<TrafficCar>();
 		if (traffic == null)
 			traffic = go.AddComponent<TrafficCar>();
-		traffic.speed = Random.Range(minSpeed, maxSpeed);
+		traffic.speed = speed;
+		traffic.SetupMovement(playerController);
 		traffic.SetBodyColor(new Color(Random.value, Random.value, Random.value, 1f));
 		if (playerHeadlights != null)
 			playerHeadlights.CreateForTraffic(prefab, go);
 		traffic.laneIndex = lane;
-		traffic.Follow(leader);
+		if (traffic.TravelsForward)
+		{
+			if (previous != null)
+				previous.Follow(traffic);
+		}
+		else
+		{
+			traffic.Follow(previous);
+		}
 		activeCars.Add(traffic);
 	}
 }
