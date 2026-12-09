@@ -49,7 +49,7 @@ $adbPath = 'F:\Program Files\Unity\6000.6.8f1\Editor\Data\PlaybackEngines\Androi
 ## Содержимое
 
 - `Assets/Content/Cars` — исходные модели машин.
-- В `Assets/Content/Roads` и `Assets/Content/Locations` хранятся исходные модели дороги и старой локации. Сцена `Experimental` использует `LocationSegment.prefab`. Сцена `Main` собирает дорогу секциями и использует простое поле.
+- В `Assets/Content/Roads` и `Assets/Content/Locations` хранятся исходные модели дороги и старой локации. Сцена `Experimental` использует `LocationSegment.prefab`. В `Main` генератор чередует луга, леса, посевы, деревни, дальние города и горные участки. На трассе встречаются мосты и визуальные грунтовые съезды. Окна и фонари включаются ночью, фонари встречаются на отдельных участках с четырьмя и более полосами.
 - В `Assets/Scenes/Main.unity` игроком служит экземпляр `Assets/Content/Cars/zhiguli.fbx` с `CarController` на корне. NPC выбирается из `zhiguli.fbx`, `mustang.fbx` и `urus.fbx` в `Assets/Content/Cars`. `TrafficCarCatalog.asset` в этой папке автоматически обновляется в Unity и включает валидные FBX с `MeshRenderer`. Новая модель появляется в трафике после импорта без изменения сцены или `TrafficSpawner`. Подробные требования к новым машинам описаны в [carsModelRules.md](Assets/Content/Cars/carsModelRules.md). Скрипты управления, камеры, трафика и секционной генерации находятся в `Assets/Scripts`.
 - `Documentation/Screenshots` — локальные рабочие снимки; папка не хранится в Git и может отсутствовать в новом клоне.
 

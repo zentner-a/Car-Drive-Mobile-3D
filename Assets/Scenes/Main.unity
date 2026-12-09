@@ -14,12 +14,12 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 0
+  m_Fog: 1
   m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  m_FogMode: 3
+  m_FogMode: 1
   m_FogDensity: 0.01
-  m_LinearFogStart: 0
-  m_LinearFogEnd: 300
+  m_LinearFogStart: 260
+  m_LinearFogEnd: 785
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
@@ -297,13 +297,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.356738, y: 0, z: 0, w: 0.93420446}
-  m_LocalPosition: {x: 0, y: 15.5, z: -9.294824}
+  m_LocalRotation: {x: 0.16291844, y: 0, z: 0, w: 0.98663954}
+  m_LocalPosition: {x: 0, y: 11, z: -14.894824}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 41.8, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 18.75267, y: 0, z: 0}
 --- !u!114 &330585547
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -374,9 +374,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraFollow
   target: {fileID: 228328440}
-  baseOffset: {x: 0, y: 15.5, z: -5.9}
+  baseOffset: {x: 0, y: 11, z: -11.5}
   extraDistance: -1.9
-  lookAheadDistance: 9.535807
+  lookAheadDistance: 19
   smoothSpeed: 5
 --- !u!114 &330585550
 MonoBehaviour:
@@ -809,6 +809,10 @@ MonoBehaviour:
   maximumStraightLength: 650
   transitionLength: 100
   surfaceShader: {fileID: 4800000, guid: 8d2bb70cbf9db8d4da26e15b26e74248, type: 3}
+  environmentShader: {fileID: 4800000, guid: b0130e8ae1d64e93a063d10149486d4e, type: 3}
+  dayNightCycle: {fileID: 500000104}
+  minimumRiverGap: 1250
+  maximumRiverGap: 2450
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

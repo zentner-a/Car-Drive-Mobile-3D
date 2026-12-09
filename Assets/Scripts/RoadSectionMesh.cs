@@ -10,7 +10,7 @@ internal static class RoadSectionMesh
 	private const int MarkingSubmesh = 3;
 	private const int BarrierSubmesh = 4;
 	private const float SampleSpacing = 1.5f;
-	private const float GroundExtent = 40f;
+	internal const float GroundExtent = 40f;
 	private const float BarrierHeight = 0.7f;
 	private const float MarkingWidth = 0.12f;
 	private const float MarkingHeight = 0.018f;
@@ -19,7 +19,7 @@ internal static class RoadSectionMesh
 	private const float DashGap = 2f;
 	private const float DoubleLineOffset = 0.15f;
 
-	internal static Mesh Build(RoadLayout layout, float offset, float length)
+	internal static Mesh Build(RoadLayout layout, float offset, float length, bool bridge = false)
 	{
 		var vertices = new List<Vector3>();
 		var uvs = new List<Vector2>();
@@ -45,7 +45,8 @@ internal static class RoadSectionMesh
 			RoadCrossSection start = sections[i];
 			RoadCrossSection end = sections[i + 1];
 
-			AddGround(vertices, uvs, triangles[GroundSubmesh], start, end, z0, z1, globalZ0, globalZ1);
+			if (!bridge)
+				AddGround(vertices, uvs, triangles[GroundSubmesh], start, end, z0, z1, globalZ0, globalZ1);
 			AddRoadSurface(vertices, uvs, triangles[AsphaltSubmesh], start, end, z0, z1, globalZ0, globalZ1);
 			AddGravel(vertices, uvs, triangles[GravelSubmesh], start, end, z0, z1, globalZ0, globalZ1);
 			AddMarkings(vertices, uvs, triangles[MarkingSubmesh], start, end, z0, z1, globalZ0, globalZ1,

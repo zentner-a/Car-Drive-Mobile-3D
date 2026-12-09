@@ -27,14 +27,21 @@ public class RoadGenerator : MonoBehaviour
 	[SerializeField] private Material markingsMaterial;
 	[SerializeField] private Material barrierMaterial;
 
+	[Header("Environment")]
+	[SerializeField] private Shader environmentShader;
+	[SerializeField] private DayNightCycle dayNightCycle;
+	[SerializeField] [Min(200f)] private float minimumRiverGap = 1250f;
+	[SerializeField] [Min(200f)] private float maximumRiverGap = 2450f;
+
 	private const float TileLength = 25f;
 	private const float VisibleAhead = 180f;
 	private const float VisibleBehind = 50f;
 	private readonly Queue<(MeshFilter Filter, double Distance)> tiles = new();
 	private readonly Stack<MeshFilter> tilePool = new();
-	private readonly Dictionary<(int From, int To, int Tile), Mesh> meshes = new();
+	private readonly Dictionary<(int From, int To, int Tile, bool Bridge), Mesh> meshes = new();
 	private readonly List<Material> generatedMaterials = new();
 	private RoadRoute route;
+	private RoadEnvironment scenery;
 	private Material[] surfaceMaterials;
 	private float playerZ;
 	private double nextTileDistance;
@@ -90,7 +97,8 @@ public class RoadGenerator : MonoBehaviour
 		}
 
 		playerZ = car.position.z;
-		route = new RoadRoute(routeSeed == 0 ? System.Environment.TickCount : routeSeed, TileLength,
+		int seed = routeSeed == 0 ? System.Environment.TickCount : routeSeed;
+		route = new RoadRoute(seed, TileLength,
 			minimumStraightLength, maximumStraightLength, transitionLength);
 		surfaceMaterials = new[]
 		{
@@ -100,6 +108,11 @@ public class RoadGenerator : MonoBehaviour
 			Surface(markingsMaterial, new Color(0.96f, 0.95f, 0.88f)),
 			Surface(barrierMaterial, new Color(0.66f, 0.71f, 0.73f))
 		};
+		if (environmentShader != null)
+		{
+			scenery = new RoadEnvironment(transform, route, seed, TileLength, environmentShader, dayNightCycle,
+				minimumRiverGap, maximumRiverGap);
+		}
 		nextTileDistance = -VisibleBehind;
 		carController.BindRoad(this);
 		DrawRoad(0d);
@@ -169,8 +182,9 @@ public class RoadGenerator : MonoBehaviour
 		RemoveOldSegment(carZ);
 	}
 
-	internal double DistanceAt(float worldZ) => PlayerDistance + (worldZ - playerZ);
+	private void LateUpdate() => scenery?.UpdateLighting();
 
+	internal double DistanceAt(float worldZ) => PlayerDistance + (worldZ - playerZ);
 	internal RoadRun RunAt(double distance) => route.At(distance);
 
 	internal bool TryGetTrafficSpawn(float worldZ, float travelDistance, int lane, float requiredWidth, out float x)
@@ -183,6 +197,7 @@ public class RoadGenerator : MonoBehaviour
 
 	private void DrawRoad(double distance)
 	{
+		scenery?.Draw(distance, playerZ);
 		while (tiles.Count > 0 && tiles.Peek().Distance + TileLength < distance - VisibleBehind)
 		{
 			MeshFilter filter = tiles.Dequeue().Filter;
@@ -190,15 +205,17 @@ public class RoadGenerator : MonoBehaviour
 			tilePool.Push(filter);
 		}
 
-		while (nextTileDistance < distance + VisibleAhead)
+		float visibleAhead = scenery == null ? VisibleAhead : RoadEnvironment.VisibleAhead;
+		while (nextTileDistance < distance + visibleAhead)
 		{
 			RoadRun run = route.At(nextTileDistance);
 			RoadLayout layout = run.Layout;
 			float offset = layout.IsTransition ? (float)(nextTileDistance - run.Start) : 0f;
-			var key = (layout.From.Key, layout.To.Key, Mathf.RoundToInt(offset / TileLength));
+			bool bridge = scenery != null && scenery.IsBridgeTile(nextTileDistance);
+			var key = (layout.From.Key, layout.To.Key, Mathf.RoundToInt(offset / TileLength), bridge);
 			if (!meshes.TryGetValue(key, out Mesh mesh))
 			{
-				mesh = RoadSectionMesh.Build(layout, offset, TileLength);
+				mesh = RoadSectionMesh.Build(layout, offset, TileLength, bridge);
 				meshes.Add(key, mesh);
 			}
 
@@ -228,6 +245,7 @@ public class RoadGenerator : MonoBehaviour
 
 	private void OnDestroy()
 	{
+		scenery?.Dispose();
 		foreach (Mesh mesh in meshes.Values)
 			Destroy(mesh);
 		foreach (Material material in generatedMaterials)
