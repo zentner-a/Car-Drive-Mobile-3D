@@ -33,6 +33,9 @@ Use these guidelines when writing, editing, reviewing, debugging, or refactoring
 
 Before finalizing, summarize only the user-relevant changes, report exact verification performed, call out checks that could not be run, and mention unresolved assumptions or risks briefly.
 
+## Директория для вспомогательных файлов
+"F:\Work\project 001\Car-Drive-Mobile-3D\.agents\AI-files" - это директория непосредственно для тебя. Если нужно создать какие то внутренние (не регрессионные) тесты, скрипты, внутренние инструкции, .md файлы для описания другим агентам - создавай здесь, не мусори в других местах и на диске C.
+
 # Оркестрация Sol → Terra / Luna
 
 ## Роли
