@@ -12,6 +12,7 @@ internal sealed class RoadEnvironment : IDisposable
 	private const float DetailAhead = 340f;
 	private const int LightCount = 4;
 	private static readonly int NightFactorId = Shader.PropertyToID("_NightFactor");
+	private static readonly int LampFadesId = Shader.PropertyToID("_LampFades");
 	private static readonly int AmbientId = Shader.PropertyToID("_EnvironmentAmbient");
 	private static readonly int DetailId = Shader.PropertyToID("_DetailFade");
 
@@ -39,6 +40,7 @@ internal sealed class RoadEnvironment : IDisposable
 
 	private readonly Transform root;
 	private readonly DayNightCycle cycle;
+	private readonly CarHeadlights playerHeadlights;
 	private readonly EnvironmentRoute route;
 	private readonly EnvironmentLandscape landscape;
 	private readonly Material surface, detailSurface;
@@ -52,11 +54,12 @@ internal sealed class RoadEnvironment : IDisposable
 	private float playerZ;
 
 	public RoadEnvironment(Transform parent, RoadRoute road, int seed, float tileLength, Shader shader,
-		DayNightCycle cycle, float minimumRiverGap, float maximumRiverGap)
+		DayNightCycle cycle, CarHeadlights playerHeadlights, float minimumRiverGap, float maximumRiverGap)
 	{
 		root = new GameObject("Procedural roadside environment").transform;
 		root.SetParent(parent, false);
 		this.cycle = cycle;
+		this.playerHeadlights = playerHeadlights;
 		route = new EnvironmentRoute(road, seed, tileLength, minimumRiverGap, maximumRiverGap);
 		landscape = new EnvironmentLandscape(road, route, tileLength);
 		surface = new Material(shader) { name = "Scenery vertex colours" };
@@ -81,13 +84,23 @@ internal sealed class RoadEnvironment : IDisposable
 	public void UpdateLighting()
 	{
 		float night = cycle == null ? 0f : cycle.NightFactor;
+		float headlightThreshold = playerHeadlights == null ? 0f : playerHeadlights.NightAngleThreshold;
+		Vector4 lampFades = cycle == null ? Vector4.zero : LampFades(cycle.SunElevation - headlightThreshold);
 		Color ambient = RenderSettings.ambientLight;
 		surface.SetFloat(NightFactorId, night);
+		surface.SetVector(LampFadesId, lampFades);
 		detailSurface.SetFloat(NightFactorId, night);
 		surface.SetColor(AmbientId, ambient);
 		detailSurface.SetColor(AmbientId, ambient);
-		UpdateLamps(night);
+		UpdateLamps(lampFades);
 	}
+
+	private static Vector4 LampFades(float relativeElevation) => new Vector4(
+		LampFade(relativeElevation, 1.2f), LampFade(relativeElevation, 0.4f),
+		LampFade(relativeElevation, -0.4f), LampFade(relativeElevation, -1.2f));
+
+	private static float LampFade(float relativeElevation, float offset) =>
+		Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(offset + 0.5f, offset - 0.5f, relativeElevation));
 
 	private bool Stream(Queue<Chunk> active, Stack<Chunk> pool, double start, double end, ref double next, bool detail)
 	{
@@ -126,10 +139,10 @@ internal sealed class RoadEnvironment : IDisposable
 	private void Place(Chunk chunk) =>
 		chunk.Transform.position = new Vector3(0f, 0f, playerZ + (float)(chunk.Start - lastDistance));
 
-	private void UpdateLamps(float night)
+	private void UpdateLamps(Vector4 lampFades)
 	{
 		int used = 0;
-		if (cycle != null && cycle.IsNight)
+		if (lampFades != Vector4.zero)
 		{
 			const float radius = 51f;
 			double closestZ = 0d, secondZ = 0d;
@@ -137,7 +150,8 @@ internal sealed class RoadEnvironment : IDisposable
 			EnvironmentRoute.Lighting closestLayout = default, secondLayout = default;
 			foreach (EnvironmentRoute.Lighting interval in route.Lights)
 			{
-				if (interval.Start > lastDistance + radius || interval.End < lastDistance - radius)
+				if (interval.Start > lastDistance + radius || interval.End < lastDistance - radius ||
+					lampFades[interval.TwilightGroup] <= 0f)
 					continue;
 				for (double z = interval.Start; z < interval.End; z += interval.Step)
 				{
@@ -162,9 +176,11 @@ internal sealed class RoadEnvironment : IDisposable
 				}
 			}
 			if (closest < radius)
-				used = PlaceLampPair(used, closestZ, closestLayout, night, (float)closest, radius);
+				used = PlaceLampPair(used, closestZ, closestLayout, lampFades[closestLayout.TwilightGroup],
+					(float)closest, radius);
 			if (second < radius)
-				used = PlaceLampPair(used, secondZ, secondLayout, night, (float)second, radius);
+				used = PlaceLampPair(used, secondZ, secondLayout, lampFades[secondLayout.TwilightGroup],
+					(float)second, radius);
 		}
 		for (int i = used; i < lamps.Length; i++)
 		{
@@ -173,11 +189,11 @@ internal sealed class RoadEnvironment : IDisposable
 		}
 	}
 
-	private int PlaceLampPair(int index, double distance, EnvironmentRoute.Lighting interval, float night,
+	private int PlaceLampPair(int index, double distance, EnvironmentRoute.Lighting interval, float brightness,
 		float delta, float radius)
 	{
 		float strength = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(radius, 32f, delta));
-		float amplitude = 7f * night * strength;
+		float amplitude = 7f * brightness * strength;
 		float z = playerZ + (float)(distance - lastDistance);
 		for (int side = -1; side <= 1; side += 2)
 		{
@@ -201,9 +217,9 @@ internal sealed class RoadEnvironment : IDisposable
 		Light light = obj.GetComponent<Light>();
 		light.type = LightType.Spot;
 		light.shadows = LightShadows.None;
-		light.range = 23f;
-		light.spotAngle = 108f;
-		light.innerSpotAngle = 61f;
+		light.range = 34f;
+		light.spotAngle = 132f;
+		light.innerSpotAngle = 86f;
 		light.color = new Color(1f, 0.79f, 0.53f);
 		return light;
 	}

@@ -57,7 +57,7 @@ internal sealed class EnvironmentLandscape
 				for (double z = interval.Start; z < interval.End; z += interval.Step)
 				{
 					if (z >= start && z < end)
-						EnvironmentRoadside.Lamp(mesh, (float)(z - start), interval.OuterEdge, interval.Median);
+						EnvironmentRoadside.Lamp(mesh, (float)(z - start), interval.OuterEdge, interval.Median, interval.TwilightGroup);
 				}
 			}
 		}

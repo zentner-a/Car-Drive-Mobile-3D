@@ -31,7 +31,7 @@ public class DayNightCycle : MonoBehaviour
 	private float dayAmbientIntensity;
 	private float dayReflectionIntensity;
 	internal float NightFactor { get; private set; }
-	internal bool IsNight { get; private set; }
+	internal float SunElevation { get; private set; }
 
 	private void OnValidate()
 	{
@@ -69,8 +69,8 @@ public class DayNightCycle : MonoBehaviour
 		float hourAngle = (timeOfDay - 0.25f) * 2f * Mathf.PI;
 		Vector3 sunDirection = SunriseDirection * Mathf.Cos(hourAngle) + NoonDirection * Mathf.Sin(hourAngle);
 		float elevation = Mathf.Asin(Mathf.Clamp(sunDirection.y, -1f, 1f)) * Mathf.Rad2Deg;
+		SunElevation = elevation;
 		NightFactor = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-3f, -11f, elevation));
-		IsNight = elevation <= -6f;
 		float dayFactor = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-12f, 25f, elevation));
 
 		if (sunTransform != null)

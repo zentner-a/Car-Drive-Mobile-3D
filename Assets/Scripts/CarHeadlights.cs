@@ -23,6 +23,8 @@ public class CarHeadlights : MonoBehaviour
 	private Color lensColor;
 	private bool isOn;
 
+	internal float NightAngleThreshold => nightAngleThreshold;
+
 	private void Awake()
 	{
 		if (headlights == null || headlights.Length == 0)

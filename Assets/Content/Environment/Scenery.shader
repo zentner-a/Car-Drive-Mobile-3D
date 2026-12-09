@@ -3,6 +3,7 @@ Shader "Car Drive/Scenery"
 	Properties
 	{
 		[HideInInspector] _NightFactor("Night", Range(0, 1)) = 0
+		[HideInInspector] _LampFades("Lamp groups", Vector) = (0, 0, 0, 0)
 		[HideInInspector] _EnvironmentAmbient("Ambient", Color) = (0.4, 0.4, 0.4, 1)
 		[HideInInspector] _DetailFade("Fade small detail", Float) = 0
 	}
@@ -25,6 +26,7 @@ Shader "Car Drive/Scenery"
 
 			CBUFFER_START(UnityPerMaterial)
 				half4 _EnvironmentAmbient;
+				half4 _LampFades;
 				half _NightFactor;
 				half _DetailFade;
 			CBUFFER_END
@@ -71,7 +73,16 @@ Shader "Car Drive/Scenery"
 					clip(saturate((335.0 - input.viewDepth) / 85.0) - threshold);
 				}
 				half3 appearance = input.color.rgb * input.light;
-				appearance += half3(1.0h, 0.63h, 0.30h) * (_NightFactor * input.color.a);
+				// Window alpha is at most 230; lamp groups use 240, 245, 250 and 255.
+				half emission = _NightFactor * input.color.a;
+				if (input.color.a > 235.0h / 255.0h)
+				{
+					half fade = input.color.a < 242.5h / 255.0h ? _LampFades.x
+						: input.color.a < 247.5h / 255.0h ? _LampFades.y
+						: input.color.a < 252.5h / 255.0h ? _LampFades.z : _LampFades.w;
+					emission = fade * (230.0h / 255.0h);
+				}
+				appearance += half3(1.0h, 0.63h, 0.30h) * emission;
 				return half4(MixFog(appearance, input.fog), 1.0h);
 			}
 			ENDHLSL

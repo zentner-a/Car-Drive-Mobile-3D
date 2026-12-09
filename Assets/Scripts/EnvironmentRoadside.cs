@@ -11,7 +11,6 @@ internal static class EnvironmentRoadside
 	private static readonly Color32 Steel = new Color32(156, 161, 156, 0);
 	private static readonly Color32 Dirt = new Color32(142, 117, 82, 0);
 	private static readonly Color32 Track = new Color32(164, 139, 102, 0);
-	private static readonly Color32 LampGlow = new Color32(255, 220, 159, 230);
 
 	internal static void River(EnvironmentMesh mesh, float start, float end, float outerEdge,
 		float halfWorldWidth, int variant)
@@ -94,13 +93,13 @@ internal static class EnvironmentRoadside
 			new Vector3(rightX, height, rightZ - halfWidth), color);
 	}
 
-	internal static void Lamp(EnvironmentMesh mesh, float z, float outerEdge, bool median)
+	internal static void Lamp(EnvironmentMesh mesh, float z, float outerEdge, bool median, int twilightGroup)
 	{
 		if (median)
 		{
 			AddLampPole(mesh, 0f, z, 0.7f);
-			AddLampArm(mesh, 0f, z, -1);
-			AddLampArm(mesh, 0f, z, 1);
+			AddLampArm(mesh, 0f, z, -1, twilightGroup);
+			AddLampArm(mesh, 0f, z, 1, twilightGroup);
 			return;
 		}
 
@@ -108,7 +107,7 @@ internal static class EnvironmentRoadside
 		{
 			float x = side * (outerEdge + 1.4f);
 			AddLampPole(mesh, x, z, 0f);
-			AddLampArm(mesh, x, z, -side);
+			AddLampArm(mesh, x, z, -side, twilightGroup);
 		}
 	}
 
@@ -118,12 +117,13 @@ internal static class EnvironmentRoadside
 			new Vector3(0.22f, LampHeight - bottom, 0.22f), Steel);
 	}
 
-	private static void AddLampArm(EnvironmentMesh mesh, float x, float z, int direction)
+	private static void AddLampArm(EnvironmentMesh mesh, float x, float z, int direction, int twilightGroup)
 	{
 		mesh.Box(new Vector3(x + direction * LampReach * 0.5f, LampHeight - 0.1f, z),
 			new Vector3(LampReach, 0.16f, 0.16f), Steel);
 		float headX = x + direction * LampReach;
 		mesh.Box(new Vector3(headX, LampHeight - 0.13f, z), new Vector3(0.7f, 0.2f, 0.38f), Steel);
-		mesh.Box(new Vector3(headX, LampHeight - 0.25f, z), new Vector3(0.58f, 0.04f, 0.3f), LampGlow);
+		var glow = new Color32(255, 220, 159, (byte)(240 + 5 * twilightGroup));
+		mesh.Box(new Vector3(headX, LampHeight - 0.25f, z), new Vector3(0.58f, 0.04f, 0.3f), glow);
 	}
 }

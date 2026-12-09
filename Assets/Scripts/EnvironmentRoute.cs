@@ -64,6 +64,7 @@ internal sealed class EnvironmentRoute
 		public readonly double Start, End;
 		public readonly float Step, OuterEdge;
 		public readonly bool Median;
+		public readonly int TwilightGroup;
 
 		public Lighting(double start, double end, float step, float outerEdge, bool median)
 		{
@@ -72,6 +73,7 @@ internal sealed class EnvironmentRoute
 			Step = step;
 			OuterEdge = outerEdge;
 			Median = median;
+			TwilightGroup = Mix(start.GetHashCode(), 0) & 3;
 		}
 	}
 

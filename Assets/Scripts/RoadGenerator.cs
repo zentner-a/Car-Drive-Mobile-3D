@@ -111,7 +111,7 @@ public class RoadGenerator : MonoBehaviour
 		if (environmentShader != null)
 		{
 			scenery = new RoadEnvironment(transform, route, seed, TileLength, environmentShader, dayNightCycle,
-				minimumRiverGap, maximumRiverGap);
+				car.GetComponent<CarHeadlights>(), minimumRiverGap, maximumRiverGap);
 		}
 		nextTileDistance = -VisibleBehind;
 		carController.BindRoad(this);
