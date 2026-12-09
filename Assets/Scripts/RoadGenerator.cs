@@ -26,6 +26,7 @@ public class RoadGenerator : MonoBehaviour
 	[SerializeField] private Material gravelMaterial;
 	[SerializeField] private Material markingsMaterial;
 	[SerializeField] private Material barrierMaterial;
+	[SerializeField] private TrafficCarCatalog shoulderCarCatalog;
 
 	[Header("Environment")]
 	[SerializeField] private Shader environmentShader;
@@ -42,6 +43,7 @@ public class RoadGenerator : MonoBehaviour
 	private readonly List<Material> generatedMaterials = new();
 	private RoadRoute route;
 	private RoadEnvironment scenery;
+	private RoadShoulderObstacles shoulderObstacles;
 	private Material[] surfaceMaterials;
 	private float playerZ;
 	private double nextTileDistance;
@@ -108,6 +110,7 @@ public class RoadGenerator : MonoBehaviour
 			Surface(markingsMaterial, new Color(0.96f, 0.95f, 0.88f)),
 			Surface(barrierMaterial, new Color(0.66f, 0.71f, 0.73f))
 		};
+		shoulderObstacles = new RoadShoulderObstacles(seed, TileLength, shoulderCarCatalog, surfaceShader);
 		if (environmentShader != null)
 		{
 			scenery = new RoadEnvironment(transform, route, seed, TileLength, environmentShader, dayNightCycle,
@@ -186,6 +189,8 @@ public class RoadGenerator : MonoBehaviour
 
 	internal double DistanceAt(float worldZ) => PlayerDistance + (worldZ - playerZ);
 	internal RoadRun RunAt(double distance) => route.At(distance);
+	internal bool HitsShoulderObstacle(double rear, double front, float minX, float maxX) =>
+		shoulderObstacles != null && shoulderObstacles.Intersects(rear, front, minX, maxX);
 
 	internal bool TryGetTrafficSpawn(float worldZ, float travelDistance, int lane, float requiredWidth, out float x)
 	{
@@ -201,6 +206,7 @@ public class RoadGenerator : MonoBehaviour
 		while (tiles.Count > 0 && tiles.Peek().Distance + TileLength < distance - VisibleBehind)
 		{
 			MeshFilter filter = tiles.Dequeue().Filter;
+			shoulderObstacles.RemoveTile(filter.transform);
 			filter.gameObject.SetActive(false);
 			tilePool.Push(filter);
 		}
@@ -221,6 +227,7 @@ public class RoadGenerator : MonoBehaviour
 			MeshFilter filter = tilePool.Count > 0 ? tilePool.Pop() : CreateTile();
 			filter.sharedMesh = mesh;
 			filter.transform.position = new Vector3(0f, 0f, playerZ + (float)(nextTileDistance - distance));
+			shoulderObstacles.AddTile(filter.transform, nextTileDistance, run);
 			filter.gameObject.SetActive(true);
 			tiles.Enqueue((filter, nextTileDistance));
 			nextTileDistance += TileLength;
@@ -245,6 +252,7 @@ public class RoadGenerator : MonoBehaviour
 	private void OnDestroy()
 	{
 		scenery?.Dispose();
+		shoulderObstacles?.Dispose();
 		foreach (Mesh mesh in meshes.Values)
 			Destroy(mesh);
 		foreach (Material material in generatedMaterials)

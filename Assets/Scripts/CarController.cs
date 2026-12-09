@@ -192,6 +192,12 @@ public class CarController : MonoBehaviour
 
 		targetX = slice.PlayerSlotX(roadSlot) - hitboxCenterX;
 		float nextCenter = Mathf.MoveTowards(center, targetX + hitboxCenterX, laneChangeSpeed * Time.fixedDeltaTime);
+		if (VariableRoad.HitsShoulderObstacle(VariableRoad.PreviousPlayerDistance + rearOffset, front,
+			Mathf.Min(center, nextCenter) - halfCarWidth, Mathf.Max(center, nextCenter) + halfCarWidth))
+		{
+			Crash();
+			return false;
+		}
 		roadSpeed = slice.IsGravel(nextCenter) ? MinimumForwardSpeed : forwardSpeed;
 		return true;
 	}
