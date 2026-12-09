@@ -592,7 +592,7 @@ MonoBehaviour:
   trafficCatalog: {fileID: 11400000, guid: 5f463accba8948ca9e53179227051080, type: 2}
   maxTrafficCars: 9
   spawnInterval: 1.5
-  spawnZ: 74
+  initialSpawnDistance: 74
   removeZ: -40
   minSpeed: 5
   maxSpeed: 13

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public class TrafficSpawner : MonoBehaviour
 {
@@ -7,11 +8,13 @@ public class TrafficSpawner : MonoBehaviour
 	[SerializeField] private TrafficCarCatalog trafficCatalog;
 
 	[Header("Плотность трафика")]
-	[SerializeField] [Tooltip("Максимальное число машин трафика в сцене.")] private int maxTrafficCars = 9;
+	[SerializeField] [Tooltip("Базовый лимит машин. На процедурной дороге добавляется запас для дальнего спавна.")] private int maxTrafficCars = 9;
 	[SerializeField] [Tooltip("Интервал между попытками появления машин в секундах.")] private float spawnInterval = 1.5f;
 
 	[Header("Настройки")]
-	[SerializeField] private float spawnZ = 90f;
+	[FormerlySerializedAs("spawnZ")]
+	[SerializeField] [Tooltip("Ближайшая дистанция начального трафика и дистанция спавна на дороге из префабов.")]
+	private float initialSpawnDistance = 90f;
 	[SerializeField] private float removeZ = -40f;
 	[SerializeField] private float minSpeed = 6f;
 	[SerializeField] private float maxSpeed = 12f;
@@ -25,9 +28,11 @@ public class TrafficSpawner : MonoBehaviour
 	[SerializeField] private float[] laneYRotation = { 0f, 0f, 0f };
 
 	private readonly List<TrafficCar> activeCars = new List<TrafficCar>();
+	private int trafficLimit;
 	private float timer;
 	private CarController playerController;
 	private CarHeadlights playerHeadlights;
+	private bool CanSpawn => playerController != null && trafficCatalog != null && trafficCatalog.Models.Count > 0;
 
 	private void Awake()
 	{
@@ -39,15 +44,32 @@ public class TrafficSpawner : MonoBehaviour
 		}
 	}
 
+	private void Start()
+	{
+		trafficLimit = maxTrafficCars;
+		if (!CanSpawn || playerController.VariableRoad == null || maxTrafficCars <= 0)
+			return;
+
+		float firstDistance = Mathf.Min(initialSpawnDistance, RoadGenerator.StreamingDistance);
+		float spacing = playerController.ForwardSpeed * spawnInterval;
+		int extraCars = spacing > 0f ? Mathf.CeilToInt((RoadGenerator.StreamingDistance - firstDistance) / spacing) : 0;
+		trafficLimit += extraCars;
+
+		// Fill the road before the first cars from the horizon reach the player.
+		int initialAttempts = extraCars + 1;
+		for (int i = 0; i < initialAttempts; i++)
+			Spawn(Mathf.Lerp(firstDistance, RoadGenerator.StreamingDistance, i / (float)initialAttempts));
+	}
+
 	private void Update()
 	{
-		if (playerController == null || trafficCatalog == null || trafficCatalog.Models.Count == 0)
+		if (!CanSpawn)
 			return;
 
 		timer += Time.deltaTime;
-		if (timer >= spawnInterval && activeCars.Count < maxTrafficCars)
+		if (timer >= spawnInterval && activeCars.Count < trafficLimit)
 		{
-			Spawn();
+			Spawn(playerController.VariableRoad == null ? initialSpawnDistance : RoadGenerator.StreamingDistance);
 			timer = 0f;
 		}
 
@@ -62,7 +84,7 @@ public class TrafficSpawner : MonoBehaviour
 		}
 	}
 
-	private void Spawn()
+	private void Spawn(float spawnDistance)
 	{
 		var models = trafficCatalog.Models;
 		GameObject prefab = models[Random.Range(0, models.Count)];
@@ -71,11 +93,11 @@ public class TrafficSpawner : MonoBehaviour
 
 		if (playerController.VariableRoad != null)
 		{
-			SpawnOnVariableRoad(prefab, modelBounds);
+			SpawnOnVariableRoad(prefab, modelBounds, spawnDistance);
 			return;
 		}
 
-		float positionZ = playerController.transform.position.z + spawnZ;
+		float positionZ = playerController.transform.position.z + spawnDistance;
 		float speed = Random.Range(minSpeed, maxSpeed);
 		int firstLane = Random.Range(0, laneX.Length);
 		for (int i = 0; i < laneX.Length; i++)
@@ -97,10 +119,10 @@ public class TrafficSpawner : MonoBehaviour
 		}
 	}
 
-	private void SpawnOnVariableRoad(GameObject prefab, Bounds modelBounds)
+	private void SpawnOnVariableRoad(GameObject prefab, Bounds modelBounds, float spawnDistance)
 	{
 		const int MaximumLanesPerDirection = RoadLayout.MaxLanesPerSide;
-		float positionZ = playerController.transform.position.z + spawnZ;
+		float positionZ = playerController.transform.position.z + spawnDistance;
 		float playerMinimumSpeed = Mathf.Max(0.1f, playerController.MinimumForwardSpeed);
 		float requiredWidth = modelBounds.size.x * Mathf.Abs(prefab.transform.localScale.x) + 0.25f;
 		int firstLane = Random.Range(0, MaximumLanesPerDirection * 2);
@@ -113,7 +135,7 @@ public class TrafficSpawner : MonoBehaviour
 			float randomSpeed = Random.Range(minSpeed, maxSpeed);
 			float speed = oncoming ? randomSpeed : Mathf.Min(randomSpeed, playerMinimumSpeed * 0.6f);
 			float relativeSpeed = playerMinimumSpeed + (oncoming ? speed : -speed);
-			float travelDistance = (spawnZ - removeZ + 8f) * speed / relativeSpeed + 4f;
+			float travelDistance = (spawnDistance - removeZ + 8f) * speed / relativeSpeed + 4f;
 			travelDistance = oncoming ? -travelDistance : travelDistance;
 
 			if (!playerController.VariableRoad.TryGetTrafficSpawn(

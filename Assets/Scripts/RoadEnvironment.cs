@@ -6,11 +6,9 @@ using Object = UnityEngine.Object;
 
 internal sealed class RoadEnvironment : IDisposable
 {
-	internal const float VisibleAhead = 825f;
 	private const float ChunkLength = 100f;
 	private const float VisibleBehind = 140f;
 	private const float DetailAhead = 340f;
-	private const int LightCount = 4;
 	private static readonly int NightFactorId = Shader.PropertyToID("_NightFactor");
 	private static readonly int LampFadesId = Shader.PropertyToID("_LampFades");
 	private static readonly int AmbientId = Shader.PropertyToID("_EnvironmentAmbient");
@@ -47,7 +45,7 @@ internal sealed class RoadEnvironment : IDisposable
 	private readonly EnvironmentMesh geometry = new();
 	private readonly Queue<Chunk> scenery = new(), details = new();
 	private readonly Stack<Chunk> sceneryPool = new(), detailPool = new();
-	private readonly Light[] lamps = new Light[LightCount];
+	private readonly List<Light> lamps = new();
 	private double nextScenery = -ChunkLength;
 	private double nextDetail = -ChunkLength;
 	private double lastDistance;
@@ -74,9 +72,9 @@ internal sealed class RoadEnvironment : IDisposable
 		lastDistance = distance;
 		playerZ = originZ;
 		double start = distance - VisibleBehind;
-		double end = distance + VisibleAhead + ChunkLength;
-		route.PlanTo(end);
-		Stream(scenery, sceneryPool, start, distance + VisibleAhead, ref nextScenery, false);
+		double end = distance + RoadGenerator.StreamingDistance;
+		route.PlanTo(end + ChunkLength);
+		Stream(scenery, sceneryPool, start, end, ref nextScenery, false);
 		if (Stream(details, detailPool, start, distance + DetailAhead, ref nextDetail, true))
 			route.ForgetBefore(start - ChunkLength);
 	}
@@ -144,68 +142,45 @@ internal sealed class RoadEnvironment : IDisposable
 		int used = 0;
 		if (lampFades != Vector4.zero)
 		{
-			const float radius = 51f;
-			double closestZ = 0d, secondZ = 0d;
-			double closest = radius, second = radius;
-			EnvironmentRoute.Lighting closestLayout = default, secondLayout = default;
+			const float lampsBehind = 51f;
+			const float lampsAhead = RoadGenerator.StreamingDistance;
+			double start = lastDistance - lampsBehind;
+			double end = lastDistance + lampsAhead;
 			foreach (EnvironmentRoute.Lighting interval in route.Lights)
 			{
-				if (interval.Start > lastDistance + radius || interval.End < lastDistance - radius ||
-					lampFades[interval.TwilightGroup] <= 0f)
+				float brightness = lampFades[interval.TwilightGroup];
+				if (interval.Start >= end || interval.End <= start || brightness <= 0f)
 					continue;
-				for (double z = interval.Start; z < interval.End; z += interval.Step)
+
+				double first = interval.Start + Math.Ceiling(Math.Max(0d, start - interval.Start) / interval.Step) * interval.Step;
+				double limit = Math.Min(interval.End, end);
+				for (double z = first; z < limit; z += interval.Step)
 				{
-					double delta = Math.Abs(z - lastDistance);
-					if (delta >= second)
-						continue;
-					if (delta < closest)
-					{
-						second = closest;
-						secondZ = closestZ;
-						secondLayout = closestLayout;
-						closest = delta;
-						closestZ = z;
-						closestLayout = interval;
-					}
-					else
-					{
-						second = delta;
-						secondZ = z;
-						secondLayout = interval;
-					}
+					float offset = (float)(z - lastDistance);
+					float fade = offset < 0f ? Mathf.InverseLerp(-lampsBehind, -32f, offset)
+						: Mathf.InverseLerp(lampsAhead, Mathf.Max(0f, lampsAhead - ChunkLength), offset);
+					used = PlaceLampPair(used, interval, playerZ + offset, brightness * Mathf.SmoothStep(0f, 1f, fade));
 				}
 			}
-			if (closest < radius)
-				used = PlaceLampPair(used, closestZ, closestLayout, lampFades[closestLayout.TwilightGroup],
-					(float)closest, radius);
-			if (second < radius)
-				used = PlaceLampPair(used, secondZ, secondLayout, lampFades[secondLayout.TwilightGroup],
-					(float)second, radius);
 		}
-		for (int i = used; i < lamps.Length; i++)
-		{
-			if (lamps[i] != null)
-				lamps[i].enabled = false;
-		}
+		for (int i = used; i < lamps.Count; i++)
+			lamps[i].enabled = false;
 	}
 
-	private int PlaceLampPair(int index, double distance, EnvironmentRoute.Lighting interval, float brightness,
-		float delta, float radius)
+	private int PlaceLampPair(int index, EnvironmentRoute.Lighting interval, float z, float brightness)
 	{
-		float strength = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(radius, 32f, delta));
-		float amplitude = 7f * brightness * strength;
-		float z = playerZ + (float)(distance - lastDistance);
 		for (int side = -1; side <= 1; side += 2)
 		{
-			Light light = lamps[index] ??= CreateLight();
+			if (index == lamps.Count)
+				lamps.Add(CreateLight());
+			Light light = lamps[index++];
 			float x = side * (interval.Median ? EnvironmentRoadside.LampReach
 				: interval.OuterEdge + 1.4f - EnvironmentRoadside.LampReach);
 			var target = new Vector3(side * interval.OuterEdge * 0.53f, 0f, z);
 			var position = new Vector3(x, EnvironmentRoadside.LampHeight - 0.25f, z);
 			light.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position, Vector3.forward));
-			light.intensity = amplitude;
+			light.intensity = 7f * brightness;
 			light.enabled = true;
-			index++;
 		}
 		return index;
 	}

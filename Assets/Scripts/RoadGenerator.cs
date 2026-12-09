@@ -33,8 +33,8 @@ public class RoadGenerator : MonoBehaviour
 	[SerializeField] [Min(200f)] private float minimumRiverGap = 1250f;
 	[SerializeField] [Min(200f)] private float maximumRiverGap = 2450f;
 
+	internal const float StreamingDistance = 825f;
 	private const float TileLength = 25f;
-	private const float VisibleAhead = 180f;
 	private const float VisibleBehind = 50f;
 	private readonly Queue<(MeshFilter Filter, double Distance)> tiles = new();
 	private readonly Stack<MeshFilter> tilePool = new();
@@ -205,8 +205,7 @@ public class RoadGenerator : MonoBehaviour
 			tilePool.Push(filter);
 		}
 
-		float visibleAhead = scenery == null ? VisibleAhead : RoadEnvironment.VisibleAhead;
-		while (nextTileDistance < distance + visibleAhead)
+		while (nextTileDistance < distance + StreamingDistance)
 		{
 			RoadRun run = route.At(nextTileDistance);
 			RoadLayout layout = run.Layout;
