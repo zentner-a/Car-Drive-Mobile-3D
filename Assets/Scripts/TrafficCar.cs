@@ -41,8 +41,8 @@ public class TrafficCar : MonoBehaviour
 	{
 		direction = transform.forward.z < 0f ? -1f : 1f;
 		currentSpeed = CruiseSpeed;
-		if (GetComponent<TrafficBrakeLights>() == null)
-			gameObject.AddComponent<TrafficBrakeLights>();
+		if (GetComponent<CarBrakeLights>() == null)
+			gameObject.AddComponent<CarBrakeLights>();
 
 		// Назначаем тег Traffic, если он существует в проекте; иначе пропускаем,
 		// чтобы не падать с ошибкой "Tag is not defined".
@@ -125,7 +125,8 @@ public class TrafficCar : MonoBehaviour
 	}
 
 	private float GetRoadSpeed(float configuredSpeed) =>
-		Mathf.Max(0f, variableRoad == null && TravelsForward ? RoadScrollSpeed - configuredSpeed : configuredSpeed);
+		Mathf.Max(0f, variableRoad == null && TravelsForward
+			? (road != null ? road.CruiseSpeed : RoadScrollSpeed) - configuredSpeed : configuredSpeed);
 
 	internal void SetupMovement(CarController roadController, RoadGenerator currentRoad = null)
 	{

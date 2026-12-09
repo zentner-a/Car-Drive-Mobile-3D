@@ -51,6 +51,7 @@ public class RoadGenerator : MonoBehaviour
 	internal double PlayerDistance { get; private set; }
 	internal double PreviousPlayerDistance { get; private set; }
 	internal float ScrollSpeed { get; private set; }
+	internal float TrafficDespawnAheadZ => playerZ + StreamingDistance + TileLength;
 
 	private readonly List<GameObject> activeSegments = new List<GameObject>();
 	private CarController carController;

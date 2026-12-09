@@ -73,12 +73,16 @@ public class TrafficSpawner : MonoBehaviour
 			timer = 0f;
 		}
 
+		// При стоящем игроке попутные машины могут уехать за пределы дороги впереди.
+		float removeAheadZ = playerController.VariableRoad != null
+			? playerController.VariableRoad.TrafficDespawnAheadZ : float.PositiveInfinity;
 		for (int i = activeCars.Count - 1; i >= 0; i--)
 		{
-			if (activeCars[i] == null || activeCars[i].transform.position.z < removeZ)
+			var traffic = activeCars[i];
+			if (traffic == null || traffic.transform.position.z < removeZ || traffic.transform.position.z > removeAheadZ)
 			{
-				if (activeCars[i] != null)
-					Destroy(activeCars[i].gameObject);
+				if (traffic != null)
+					Destroy(traffic.gameObject);
 				activeCars.RemoveAt(i);
 			}
 		}

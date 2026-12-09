@@ -1,14 +1,14 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[RequireComponent(typeof(TrafficCar))]
-public sealed class TrafficBrakeLights : MonoBehaviour
+public sealed class CarBrakeLights : MonoBehaviour
 {
 	private const string BrakeMaterialName = "Brake_Lights";
 	private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 	private static readonly Color BrakeEmission = new Color(4.4f, 0.24f, 0.045f);
 
 	private TrafficCar car;
+	private CarController player;
 	private Material lamps;
 	private MeshRenderer glow;
 	private Mesh glowMesh;
@@ -19,6 +19,12 @@ public sealed class TrafficBrakeLights : MonoBehaviour
 	private void Awake()
 	{
 		car = GetComponent<TrafficCar>();
+		player = GetComponent<CarController>();
+		if (car == null && player == null)
+		{
+			enabled = false;
+			return;
+		}
 		bool hasLensBounds = false;
 		foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
 		{
@@ -110,9 +116,10 @@ public sealed class TrafficBrakeLights : MonoBehaviour
 
 	private void LateUpdate()
 	{
-		if (braking == car.IsBraking)
+		bool isBraking = car != null ? car.IsBraking : player != null && player.IsBraking;
+		if (braking == isBraking)
 			return;
-		braking = car.IsBraking;
+		braking = isBraking;
 		ApplyBrightness();
 	}
 
