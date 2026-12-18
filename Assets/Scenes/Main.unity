@@ -119,52 +119,40 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!108 &215404058 stripped
-Light:
-  m_CorrespondingSourceObject: {fileID: 5783882096753140000, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
-  m_PrefabInstance: {fileID: 228328438}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &228328438
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -27.596632
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.000000059604645
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -1.4948243
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 228328441}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 228328442}
-  m_SourcePrefab: {fileID: 100100000, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
---- !u!1 &228328439 stripped
+--- !u!1 &228328439
 GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
-  m_PrefabInstance: {fileID: 228328438}
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &228328440 stripped
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 228328440}
+  - component: {fileID: 228328441}
+  - component: {fileID: 228328442}
+  - component: {fileID: 228328443}
+  m_Layer: 0
+  m_Name: PlayerCar
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &228328440
 Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
-  m_PrefabInstance: {fileID: 228328438}
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 228328439}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -27.596632, y: 0.000000059604645, z: -1.4948243}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &228328441
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -199,15 +187,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 79d2bb526f183454296524528afbaaec, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CarHeadlights
-  headlights:
-  - {fileID: 1372587365}
-  - {fileID: 215404058}
+  headlights: []
   catalog: {fileID: 11400000, guid: d34c0f7816064ac7862119d89d2a900b, type: 2}
-  model: {fileID: 919132149155446097, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
+  model: {fileID: 0}
   reflectorCookie: {fileID: 2800000, guid: 86d15c8b991946d29c5602c4e3a3c4dd, type: 3}
   projectorCookie: {fileID: 2800000, guid: 69908250c4eb45eeb287377e2d5f492e, type: 3}
   sunLight: {fileID: 500000101}
   nightAngleThreshold: 6
+--- !u!114 &228328443
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 228328439}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f87c36ba8e954b9a94f5a669d8ccd88a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerCarLoader
+  models:
+  - {fileID: 919132149155446097, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
+  - {fileID: 919132149155446097, guid: df8ea999ca96e8f4bb19bb8e150c0b1e, type: 3}
+  - {fileID: 919132149155446097, guid: d21523cfa69dd8c4e81f4fa3183eefa0, type: 3}
+  selectedModelIndex: 0
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -749,11 +752,6 @@ MonoBehaviour:
   textColor: {r: 0, g: 1, b: 0, a: 1}
   position: {x: 10, y: 10}
   updateInterval: 0.5
---- !u!108 &1372587365 stripped
-Light:
-  m_CorrespondingSourceObject: {fileID: -1071359958148435772, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
-  m_PrefabInstance: {fileID: 228328438}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2026035387
 GameObject:
   m_ObjectHideFlags: 0
@@ -822,7 +820,7 @@ SceneRoots:
   - {fileID: 832575519}
   - {fileID: 2026035388}
   - {fileID: 500000102}
-  - {fileID: 228328438}
+  - {fileID: 228328440}
   - {fileID: 900000101}
   - {fileID: 800000101}
   - {fileID: 800000201}

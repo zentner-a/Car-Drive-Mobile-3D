@@ -27,6 +27,19 @@ public class CarHeadlights : MonoBehaviour
 
 	private void Awake()
 	{
+		// У машины игрока модель подгружается PlayerCarLoader'ом в рантайме,
+		// поэтому источники собираем самостоятельно. Приоритет — у встроенных
+		// в FBX источников света (как было в исходной сцене с zhiguli).
+		// Если в модели своих источников нет (mustang, urus), создаём споты
+		// на якорях headlight_l/headlight_r — как для трафика.
+		if ((headlights == null || headlights.Length == 0) && GetComponent<CarController>() != null)
+		{
+			var embedded = GetComponentsInChildren<Light>(true);
+			headlights = embedded != null && embedded.Length > 0
+				? embedded
+				: new[] { GetOrCreateAnchorLight("headlight_l"), GetOrCreateAnchorLight("headlight_r") };
+		}
+
 		if (headlights == null || headlights.Length == 0)
 			return;
 
@@ -49,6 +62,15 @@ public class CarHeadlights : MonoBehaviour
 		UpdateLighting(force: true);
 	}
 
+	/// <summary>
+	/// Связывает фары с исходной моделью-источником (ассетом префаба),
+	/// чтобы каталог мог подобрать тип оптики. Вызывает PlayerCarLoader.
+	/// </summary>
+	internal void BindModel(GameObject sourceModel)
+	{
+		model = sourceModel;
+	}
+
 	internal void CreateForTraffic(GameObject trafficModel, GameObject instance)
 	{
 		HeadlightType type = catalog != null ? catalog.GetHeadlightType(trafficModel) : HeadlightType.None;
@@ -63,6 +85,23 @@ public class CarHeadlights : MonoBehaviour
 		lights.headlights = new[] { lights.CreateSpot("headlight_l"), lights.CreateSpot("headlight_r") };
 		lights.ApplyProfile(type);
 		lights.UpdateLighting(force: true);
+	}
+
+	private Light GetOrCreateAnchorLight(string anchorName)
+	{
+		foreach (var anchor in GetComponentsInChildren<Transform>(true))
+		{
+			if (anchor.name != anchorName)
+				continue;
+			var lamp = anchor.GetComponent<Light>();
+			if (lamp == null)
+			{
+				lamp = anchor.gameObject.AddComponent<Light>();
+				lamp.enabled = false;
+			}
+			return lamp;
+		}
+		return null;
 	}
 
 	private Light CreateSpot(string anchorName)
