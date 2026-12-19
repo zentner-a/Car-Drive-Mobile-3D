@@ -214,6 +214,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: faaf7b74ed8e0034ea47ea3ec395699e, type: 3}
   - {fileID: 919132149155446097, guid: fad170ece3a3c0c429151de9d29d341b, type: 3}
   - {fileID: 919132149155446097, guid: 86fa52c791e8eb54998c73d23e65a944, type: 3}
+  - {fileID: 919132149155446097, guid: 989b52e4cd794223aea01d9824082cb8, type: 3}
   selectedModelIndex: 5
   catalog: {fileID: 11400000, guid: d34c0f7816064ac7862119d89d2a900b, type: 2}
 --- !u!1 &330585543
