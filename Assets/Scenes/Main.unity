@@ -216,7 +216,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 86fa52c791e8eb54998c73d23e65a944, type: 3}
   - {fileID: 919132149155446097, guid: 989b52e4cd794223aea01d9824082cb8, type: 3}
   - {fileID: 919132149155446097, guid: 02c7446da5c04cc7994062757913f6bd, type: 3}
-  selectedModelIndex: 5
+  selectedModelIndex: 8
   catalog: {fileID: 11400000, guid: d34c0f7816064ac7862119d89d2a900b, type: 2}
 --- !u!1 &330585543
 GameObject:
@@ -600,6 +600,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrafficSpawner
   trafficCatalog: {fileID: 11400000, guid: 5f463accba8948ca9e53179227051080, type: 2}
+  dayTraffic:
+    cars: 77
+    smallTrucks: 10
+    tractors: 13
+    soloPercent: 3
+  nightTraffic:
+    cars: 37
+    smallTrucks: 7
+    tractors: 56
+    soloPercent: 2
   maxTrafficCars: 9
   spawnInterval: 1.5
   initialSpawnDistance: 74

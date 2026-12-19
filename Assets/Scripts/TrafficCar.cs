@@ -214,7 +214,7 @@ public class TrafficCar : MonoBehaviour
 	}
 
 	internal void SetupMovement(CarController roadController, RoadGenerator currentRoad, List<TrafficCar> cars,
-		CarHeadlightCatalogEntry entry, float baseKmh, bool keepLeft)
+		CarHeadlightCatalogEntry entry, float baseKmh, bool keepLeft, float loadBraking = 0f)
 	{
 		this.keepLeft = keepLeft;
 		road = roadController;
@@ -224,7 +224,7 @@ public class TrafficCar : MonoBehaviour
 		modelLimit = (entry?.maxSpeedKmh ?? 0f) / 3.6f;
 		acceleration = new CarAcceleration(entry, modelLimit, 2.2f);
 		if (entry != null)
-			emergencyBraking = CarController.BrakingFor(entry.brakeProfile);
+			emergencyBraking = loadBraking > 0f ? loadBraking : CarController.BrakingFor(entry.brakeProfile);
 		requiredWidth = RequiredWidth(truck != null ? truck.Pair.Bounds.size.x :
 			hitbox.size.x * Mathf.Abs(transform.lossyScale.x), truck != null);
 		currentSpeed = CruiseSpeed;

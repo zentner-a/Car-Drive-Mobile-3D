@@ -259,13 +259,27 @@ public class TrafficSpawner : MonoBehaviour
 		var profiles = isTruck ? trucks : cars;
 		var (entry, modelBounds) = profiles[Random.Range(0, profiles.Count)];
 		GameObject prefab = entry.model;
+		float loadBraking = 0f;
 		TruckPair pair = pendingKind switch
 		{
 			VehicleKind.Articulated => fleet.Pick(),
 			VehicleKind.SoloTractor => fleet.PickSolo(),
 			_ => null
 		};
-		if (pair != null) modelBounds = pair.Bounds;
+		if (pair != null)
+		{
+			modelBounds = pair.Bounds;
+			// У тягача своя запись в каталоге; гружёная фура получает профиль по массе груза.
+			var tractorEntry = playerHeadlights.PerformanceFor(pair.Tractor.Model);
+			if (tractorEntry != null && tractorEntry.maxSpeedKmh > 0f)
+			{
+				if (pendingKind == VehicleKind.Articulated)
+					entry = TruckLoadPerformance.Create(tractorEntry, out loadBraking);
+				else
+					entry = tractorEntry;
+				prefab = pair.Tractor.Model;
+			}
+		}
 		Vector3 scale = pair == null ? prefab.transform.localScale : Vector3.one;
 
 		float z = playerController.transform.position.z + spawnDistance;
@@ -343,7 +357,7 @@ public class TrafficSpawner : MonoBehaviour
 				if (keepLeft || !catchingUp) break;
 			}
 			if (chosen == 0) continue;
-			SpawnInLane(prefab, chosen, chosenX, z, rotation, null, speed, entry, baseKmh, keepLeft, pair);
+			SpawnInLane(prefab, chosen, chosenX, z, rotation, null, speed, entry, baseKmh, keepLeft, pair, loadBraking);
 			pendingKind = VehicleKind.None;
 			return;
 		}
@@ -363,7 +377,7 @@ public class TrafficSpawner : MonoBehaviour
 	}
 
 	private void SpawnInLane(GameObject prefab, int lane, float x, float positionZ, Quaternion rotation,
-		TrafficCar previous, float speed, CarHeadlightCatalogEntry entry = null, float baseKmh = 0f, bool keepLeft = false, TruckPair pair = null)
+		TrafficCar previous, float speed, CarHeadlightCatalogEntry entry = null, float baseKmh = 0f, bool keepLeft = false, TruckPair pair = null, float loadBraking = 0f)
 	{
 		Vector3 pos = new Vector3(x, 0f, positionZ);
 		TrafficCar traffic;
@@ -379,7 +393,7 @@ public class TrafficSpawner : MonoBehaviour
 		}
 		traffic.laneIndex = lane;
 		traffic.speed = speed;
-		traffic.SetupMovement(playerController, Road, activeCars, entry, baseKmh, keepLeft);
+		traffic.SetupMovement(playerController, Road, activeCars, entry, baseKmh, keepLeft, loadBraking);
 		traffic.SetBodyColor(new Color(Random.value, Random.value, Random.value, 1f));
 		if (traffic.TravelsForward)
 		{

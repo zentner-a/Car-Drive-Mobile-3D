@@ -68,3 +68,13 @@ MonoBehaviour:
     maxSpeedKmh: 225
     zeroToHundredSeconds: 8.9
     brakeProfile: 0
+  - model: {fileID: 919132149155446097, guid: f61a6419ce3493642a35161d4d47879b, type: 3}
+    headlightType: 1
+    maxSpeedKmh: 110
+    zeroToHundredSeconds: 26
+    brakeProfile: 0
+  - model: {fileID: 919132149155446097, guid: 0fba74c899fb1684eaa156d2111d7490, type: 3}
+    headlightType: 2
+    maxSpeedKmh: 115
+    zeroToHundredSeconds: 20
+    brakeProfile: 0
