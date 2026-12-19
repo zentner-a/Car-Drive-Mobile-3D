@@ -16,6 +16,7 @@ public class PlayerCarLoader : MonoBehaviour
 	private GameObject[] models = System.Array.Empty<GameObject>();
 	[SerializeField] [Tooltip("Модель по умолчанию. Игнорируется, если в PlayerPrefs записан PlayerCarIndex.")]
 	private int selectedModelIndex = 0;
+	[SerializeField] private CarHeadlightCatalog catalog;
 
 	private void Awake()
 	{
@@ -37,6 +38,9 @@ public class PlayerCarLoader : MonoBehaviour
 		GameObject instance = Instantiate(prefab, transform);
 		instance.transform.localPosition = Vector3.zero;
 		instance.transform.localRotation = Quaternion.identity;
+
+		if (catalog != null && TryGetComponent(out CarController controller))
+			controller.ApplyPerformance(catalog.GetEntry(prefab));
 
 		var headlights = GetComponent<CarHeadlights>();
 		if (headlights != null)

@@ -51,7 +51,7 @@ public class TrafficSpawner : MonoBehaviour
 			return;
 
 		float firstDistance = Mathf.Min(initialSpawnDistance, RoadGenerator.StreamingDistance);
-		float spacing = playerController.ForwardSpeed * spawnInterval;
+		float spacing = playerController.CruiseSpeed * spawnInterval;
 		int extraCars = spacing > 0f ? Mathf.CeilToInt((RoadGenerator.StreamingDistance - firstDistance) / spacing) : 0;
 		trafficLimit += extraCars;
 

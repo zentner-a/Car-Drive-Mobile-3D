@@ -15,9 +15,21 @@ MonoBehaviour:
   entries:
   - model: {fileID: 919132149155446097, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
     headlightType: 1
+    maxSpeedKmh: 150
+    zeroToHundredSeconds: 15
+    brakeProfile: 0
   - model: {fileID: 919132149155446097, guid: df8ea999ca96e8f4bb19bb8e150c0b1e, type: 3}
     headlightType: 1
+    maxSpeedKmh: 249
+    zeroToHundredSeconds: 4.6
+    brakeProfile: 1
   - model: {fileID: 919132149155446097, guid: d21523cfa69dd8c4e81f4fa3183eefa0, type: 3}
     headlightType: 2
+    maxSpeedKmh: 305
+    zeroToHundredSeconds: 3.6
+    brakeProfile: 1
   - model: {fileID: 919132149155446097, guid: d3cec6d067e676d45b5bdb767f8271a7, type: 3}
     headlightType: 1
+    maxSpeedKmh: 183
+    zeroToHundredSeconds: 11.5
+    brakeProfile: 0

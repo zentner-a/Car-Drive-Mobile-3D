@@ -11,7 +11,7 @@ public class CarController : MonoBehaviour
 	[Header("Lanes")]
 	[SerializeField] private int laneCount = 3;
 	[SerializeField] private float laneWidth = 3.5f;
-	[SerializeField] [Range(0.35f, 1f)] private float gravelSpeedMultiplier = 0.7f;
+	[SerializeField] [Min(1f), InspectorName("Скорость на обочине (км/ч)")] private float shoulderSpeedKmh = 55f;
 
 	[Header("Visual")]
 	[SerializeField] [Tooltip("Смещение визуала машины относительно центра полосы, если pivot модели в FBX не по центру.")] private float visualCenterOffset = 0f;
@@ -21,8 +21,12 @@ public class CarController : MonoBehaviour
 	[SerializeField] [Tooltip("Сила разворота машины при аварии (градусов в секунду)")] private float crashSpinSpeed = 360f;
 	[SerializeField] [Tooltip("Случайное направление разворота")] private bool randomSpinDirection = true;
 
-	private const float BrakingDeceleration = 10f;
-	private const float Acceleration = 7f;
+	private const float ShoulderDeceleration = 20f;
+	private const float HundredKmh = 100f / 3.6f;
+	private const float CurveShape = 3.25f;
+	private float initialAcceleration = 7f;
+	private float curveFactor;
+	private float brakingDeceleration = 10f;
 
 	private int currentLaneIndex;
 	private float targetX;
@@ -34,7 +38,7 @@ public class CarController : MonoBehaviour
 	private float rearOffset;
 	internal RoadGenerator VariableRoad { get; private set; }
 	internal float CruiseSpeed => forwardSpeed;
-	internal float MinimumForwardSpeed => forwardSpeed * gravelSpeedMultiplier;
+	internal float MinimumForwardSpeed => Mathf.Min(forwardSpeed, shoulderSpeedKmh / 3.6f);
 	internal bool IsBraking => isActiveAndEnabled && !isCrashed && subscribedInput != null && subscribedInput.IsBraking;
 
 	private SwipeInput subscribedInput;
@@ -43,9 +47,50 @@ public class CarController : MonoBehaviour
 	private bool isCrashed = false;
 	private Coroutine crashRoutine;
 
+	internal void ApplyPerformance(CarHeadlightCatalogEntry entry)
+	{
+		if (entry == null)
+			return;
+
+		if (entry.maxSpeedKmh > 0f)
+			forwardSpeed = entry.maxSpeedKmh / 3.6f;
+		if (entry.zeroToHundredSeconds > 0f && forwardSpeed > 0f)
+		{
+			// t(v) = v * (1 + k * (v / vmax)²) / a0. Подбираем a0 по времени 0–100.
+			curveFactor = CurveShape / (forwardSpeed * forwardSpeed);
+			initialAcceleration = HundredKmh * (1f + curveFactor * HundredKmh * HundredKmh) / entry.zeroToHundredSeconds;
+		}
+
+		float stoppingDistance = entry.brakeProfile switch
+		{
+			BrakeProfile.Sport => 35f,
+			BrakeProfile.Ceramic => 30f,
+			_ => 56f
+		};
+		brakingDeceleration = HundredKmh * HundredKmh / (2f * stoppingDistance);
+	}
+
+	private float AccelerationAt(float speed)
+	{
+		return initialAcceleration / (1f + 3f * curveFactor * speed * speed);
+	}
+
+	private float NextSpeed(float speed, float target, bool braking, float deltaTime)
+	{
+		if (speed > target || braking)
+		{
+			float next = Mathf.MoveTowards(speed, Mathf.Min(speed, target), ShoulderDeceleration * deltaTime);
+			return braking ? Mathf.Min(next, Mathf.Max(0f, speed - brakingDeceleration * deltaTime)) : next;
+		}
+
+		// Оцениваем ускорение в середине шага, в том числе при отпускании тормоза.
+		float midpoint = speed + 0.5f * deltaTime * AccelerationAt(speed);
+		return Mathf.Min(target, speed + deltaTime * AccelerationAt(midpoint));
+	}
+
 	private void Awake()
 	{
-		currentSpeed = forwardSpeed;
+		currentSpeed = 0f;
 		currentLaneIndex = laneCount / 2;
 		targetX = GetLaneX(currentLaneIndex);
 		targetX = Mathf.Clamp(targetX, -maxSideOffset, maxSideOffset);
@@ -135,10 +180,7 @@ public class CarController : MonoBehaviour
 		float targetSpeed = forwardSpeed;
 		if (VariableRoad != null && !UpdateRoadPosition(position.x, out targetSpeed))
 			return;
-		if (IsBraking)
-			targetSpeed = 0f;
-		float rate = targetSpeed < currentSpeed ? BrakingDeceleration : Acceleration;
-		currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, rate * Time.fixedDeltaTime);
+		currentSpeed = NextSpeed(currentSpeed, targetSpeed, IsBraking, Time.fixedDeltaTime);
 		position.x = Mathf.MoveTowards(position.x, targetX, laneChangeSpeed * Time.fixedDeltaTime);
 		body.MovePosition(position);
 	}
@@ -156,7 +198,7 @@ public class CarController : MonoBehaviour
 	private void ResetRoadPosition()
 	{
 		roadSlot = 1;
-		currentSpeed = forwardSpeed;
+		currentSpeed = 0f;
 		double distance = VariableRoad.PlayerDistance;
 		targetX = VariableRoad.RunAt(distance).Sample(distance).LaneX(roadSlot) - hitboxCenterX;
 		Vector3 position = body.position;
@@ -213,7 +255,7 @@ public class CarController : MonoBehaviour
 			Crash();
 			return false;
 		}
-		if (slice.IsGravel(nextCenter))
+		if (slice.IsOnShoulder(nextCenter))
 			targetSpeed = MinimumForwardSpeed;
 		return true;
 	}
@@ -361,7 +403,7 @@ public class CarController : MonoBehaviour
 	{
 		// Сброс состояния аварии
 		isCrashed = false;
-		currentSpeed = forwardSpeed;
+		currentSpeed = 0f;
 		if (crashRoutine != null)
 		{
 			StopCoroutine(crashRoutine);

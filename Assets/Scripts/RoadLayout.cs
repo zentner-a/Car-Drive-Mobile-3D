@@ -81,10 +81,10 @@ internal readonly struct RoadCrossSection
 		? ResolvePlayerSlot(slot) == slot && width <= RoadLayout.LaneWidth
 		: FitsLane(slot, width);
 
-	public bool IsGravel(float x)
+	public bool IsOnShoulder(float x)
 	{
 		float distance = Mathf.Abs(x);
-		return GravelWidth > 0f && distance > DrivingHalfWidth + AsphaltShoulderWidth && distance <= OuterEdge;
+		return distance > DrivingHalfWidth && distance <= OuterEdge;
 	}
 }
 
