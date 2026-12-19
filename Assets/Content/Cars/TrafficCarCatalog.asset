@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: TrafficCarCatalog
   m_EditorClassIdentifier: Assembly-CSharp::TrafficCarCatalog
   models:
+  - {fileID: 919132149155446097, guid: faaf7b74ed8e0034ea47ea3ec395699e, type: 3}
   - {fileID: 919132149155446097, guid: df8ea999ca96e8f4bb19bb8e150c0b1e, type: 3}
   - {fileID: 919132149155446097, guid: d3cec6d067e676d45b5bdb767f8271a7, type: 3}
   - {fileID: 919132149155446097, guid: d21523cfa69dd8c4e81f4fa3183eefa0, type: 3}
