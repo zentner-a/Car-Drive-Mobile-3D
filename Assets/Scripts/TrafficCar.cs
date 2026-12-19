@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class TrafficCar : MonoBehaviour
@@ -13,10 +14,25 @@ public class TrafficCar : MonoBehaviour
 	[SerializeField] private float crashDuration = 1f;
 
 	private const float MinimumFollowingGap = 2.5f;
-	private const float FollowingHeadway = 0.55f;
+	private const float FollowingHeadway = 1.1f;
 	private const float FollowingResponseTime = 1.4f;
-	private const float Acceleration = 2.2f;
-	private const float Braking = 3f;
+	internal const float Braking = 2.2f;
+	private const float ChangeTime = 1.6f;
+	private CarAcceleration acceleration;
+	private List<TrafficCar> traffic;
+	private float requiredWidth;
+	private float baseSpeed;
+	private float modelLimit;
+	private float decisionTimer;
+	private float returnDelay;
+	private bool keepLeft;
+	private float roadSpeedLimit = float.PositiveInfinity;
+	private int targetLane;
+	private float changeProgress;
+	private TrafficCar passedCar;
+	private int returnLane;
+	private double passEnd;
+	private float passUntil;
 	private const string BodyPaintName = "BodyPaint";
 	private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 	private BoxCollider hitbox;
@@ -118,20 +134,24 @@ public class TrafficCar : MonoBehaviour
 		float otherSpeed = GetRoadSpeed(spawnSpeed);
 		float leaderSpeed = TravelsForward ? otherSpeed : currentSpeed;
 		float followerSpeed = TravelsForward ? currentSpeed : otherSpeed;
-		float closingSpeed = Mathf.Max(0f, followerSpeed - leaderSpeed);
-		float brakingDistance = closingSpeed * closingSpeed / (2f * Braking);
-		float approachGap = Mathf.Max(brakingDistance, closingSpeed * FollowingResponseTime);
-		return spawnNearZ - WorldZBounds.y >= GetDesiredGap(leaderSpeed) + approachGap;
+		return spawnNearZ - WorldZBounds.y >= RequiredGap(followerSpeed, leaderSpeed);
 	}
 
 	private float GetRoadSpeed(float configuredSpeed) =>
 		Mathf.Max(0f, variableRoad == null && TravelsForward
 			? (road != null ? road.CruiseSpeed : RoadScrollSpeed) - configuredSpeed : configuredSpeed);
 
-	internal void SetupMovement(CarController roadController, RoadGenerator currentRoad = null)
+	internal void SetupMovement(CarController roadController, RoadGenerator currentRoad, List<TrafficCar> cars,
+		CarHeadlightCatalogEntry entry, float baseKmh, bool keepLeft)
 	{
+		this.keepLeft = keepLeft;
 		road = roadController;
 		variableRoad = currentRoad;
+		traffic = cars;
+		baseSpeed = baseKmh / 3.6f;
+		modelLimit = (entry?.maxSpeedKmh ?? 0f) / 3.6f;
+		acceleration = new CarAcceleration(entry, modelLimit, 2.2f);
+		requiredWidth = hitbox.size.x * Mathf.Abs(transform.lossyScale.x) + 0.25f;
 		currentSpeed = CruiseSpeed;
 		if (variableRoad != null)
 		{
@@ -146,7 +166,11 @@ public class TrafficCar : MonoBehaviour
 	{
 		double distance = variableRoad.DistanceAt(worldZ);
 		float centerOffset = hitbox.center.x * transform.lossyScale.x * direction;
-		return variableRoad.RunAt(distance).Sample(distance).LaneX(laneIndex) - centerOffset;
+		var section = variableRoad.RunAt(distance).Sample(distance);
+		float x = section.LaneX(laneIndex);
+		if (targetLane != 0)
+			x = Mathf.SmoothStep(x, section.LaneX(targetLane), changeProgress);
+		return x - centerOffset;
 	}
 
 	internal void Follow(TrafficCar carAhead) => leader = carAhead;
@@ -157,11 +181,21 @@ public class TrafficCar : MonoBehaviour
 			return;
 
 		Vector3 position = body.position;
-		float targetSpeed = leader == null ? CruiseSpeed : GetFollowingSpeed();
+		if (variableRoad != null)
+			UpdateTraffic(position.z);
+		float targetSpeed = Mathf.Min(roadSpeedLimit, leader == null ? CruiseSpeed : GetFollowingSpeed());
 		float previousSpeed = currentSpeed;
-		float acceleration = targetSpeed < currentSpeed ? Braking : Acceleration;
+		float rate = targetSpeed < currentSpeed ? Braking : acceleration.At(currentSpeed);
+		if (targetSpeed < currentSpeed && leader != null && leader.currentSpeed < currentSpeed)
+		{
+			// Усиливаем торможение только если оставшейся дистанции уже не хватает.
+			float room = direction * (leader.RearZ - position.z - FrontOffset) - MinimumFollowingGap;
+			float closing = currentSpeed - leader.currentSpeed;
+			float required = closing * closing / (2f * Mathf.Max(room, 0.1f));
+			rate = Mathf.Max(rate, required);
+		}
 		float deltaTime = Time.fixedDeltaTime;
-		float nextSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, acceleration * deltaTime);
+		float nextSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, rate * deltaTime);
 
 		// Торможение считаем относительно дороги, а прокрутку вычитаем при перемещении кузова.
 		float stoppedZ = position.z - RoadScrollSpeed * deltaTime;
@@ -199,12 +233,245 @@ public class TrafficCar : MonoBehaviour
 	private float GetFollowingSpeed()
 	{
 		float gap = direction * (leader.RearZ - (body.position.z + FrontOffset));
-		return Mathf.Clamp(leader.currentSpeed + (gap - GetDesiredGap(leader.currentSpeed)) / FollowingResponseTime, 0f, CruiseSpeed);
+		return Mathf.Min(CruiseSpeed, SafeSpeed(gap, leader.currentSpeed));
 	}
 
 	private static float GetDesiredGap(float roadSpeed)
 	{
 		return MinimumFollowingGap + FollowingHeadway * roadSpeed;
+	}
+
+	// Запас на реакцию и плавное погашение разницы скоростей.
+	internal static float RequiredGap(float following, float leading)
+	{
+		float closing = Mathf.Max(0f, following - leading);
+		return GetDesiredGap(leading) + closing * FollowingResponseTime + closing * closing / (2f * Braking);
+	}
+
+	private static float SafeSpeed(float gap, float leading)
+	{
+		float room = gap - GetDesiredGap(leading);
+		if (room <= 0f)
+			return Mathf.Max(0f, leading + room / FollowingResponseTime);
+		float response = Braking * FollowingResponseTime;
+		return leading + Mathf.Sqrt(response * response + 2f * Braking * room) - response;
+	}
+
+	internal bool WouldCatch(float z, float speed)
+	{
+		float distance = direction * (RearZ - z);
+		float closing = speed - currentSpeed;
+		return distance > 0f && closing > 0f &&
+			distance < 6f + RequiredGap(speed, currentSpeed) + 5f * closing;
+	}
+
+	internal bool Occupies(int lane) => laneIndex == lane || targetLane == lane;
+
+	internal bool AllowsSpawn(int lane, Vector2 bounds, float velocity)
+	{
+		if (returnLane != 0)
+		{
+			float near = TravelsForward ? bounds.x : bounds.y;
+			float closing = Mathf.Max(0f, -direction * velocity);
+			if (direction * (near - body.position.z) >= 0f &&
+				direction * (variableRoad.DistanceAt(near) - passEnd) <= closing * Mathf.Max(0f, passUntil - Time.time))
+				return false;
+		}
+		if (!Occupies(lane)) return true;
+		if (direction * velocity < 0f) return false;
+
+		Vector2 other = WorldZBounds;
+		float gap = bounds.x - other.y;
+		bool behind = gap < 0f;
+		if (behind) gap = other.x - bounds.y;
+		return gap >= (behind == TravelsForward
+			? RequiredGap(Mathf.Abs(velocity), currentSpeed)
+			: RequiredGap(currentSpeed, Mathf.Abs(velocity)));
+	}
+
+	private void UpdateTraffic(float z)
+	{
+		if (targetLane != 0)
+		{
+			changeProgress += Time.fixedDeltaTime / ChangeTime;
+			if (changeProgress >= 1f)
+			{
+				laneIndex = targetLane;
+				returnDelay = 1.5f;
+				targetLane = 0;
+				changeProgress = 0f;
+				if (laneIndex == returnLane)
+				{
+					returnLane = 0;
+					passedCar = null;
+				}
+			}
+		}
+
+		leader = null;
+		float nearest = float.PositiveInfinity;
+		foreach (var car in traffic)
+		{
+			if (car == null || car == this || TravelsForward != car.TravelsForward ||
+				(!car.Occupies(laneIndex) && (targetLane == 0 || !car.Occupies(targetLane))))
+				continue;
+			if (car == passedCar && laneIndex != returnLane) continue;
+			float ahead = direction * (car.body.position.z - z);
+			if (ahead > 0f && ahead < nearest)
+			{
+				nearest = ahead;
+				leader = car;
+			}
+		}
+
+		if (returnLane != 0)
+		{
+			if (targetLane == 0 && (passedCar == null ||
+				direction * (RearZ - passedCar.body.position.z - passedCar.FrontOffset) >= GetDesiredGap(passedCar.currentSpeed)))
+				targetLane = returnLane;
+			return;
+		}
+
+		returnDelay = Mathf.Max(0f, returnDelay - Time.fixedDeltaTime);
+		decisionTimer -= Time.fixedDeltaTime;
+		if (decisionTimer > 0f || targetLane != 0) return;
+		decisionTimer = 0.2f;
+		double distance = variableRoad.DistanceAt(z);
+		var run = variableRoad.RunAt(distance);
+		if (!run.Layout.IsTransition)
+			speed = Mathf.Min(modelLimit, baseSpeed + (run.Layout.From.LanesPerSide > 1 ? 20f / 3.6f : 0f));
+		int side = TravelsForward ? 1 : -1;
+		int inner = laneIndex - side;
+		float approach = Mathf.Max(currentSpeed, CruiseSpeed);
+		float horizon = RequiredGap(approach, 0f) + approach + 10f;
+		roadSpeedLimit = float.PositiveInfinity;
+		if (!Fits(z, horizon, laneIndex))
+		{
+			if (inner != 0 && Fits(z, horizon, inner) && CanMerge(inner, z))
+				targetLane = inner;
+			else
+			{
+				float low = 0f, high = horizon;
+				for (int i = 0; i < 8; i++)
+				{
+					float mid = (low + high) * 0.5f;
+					if (Fits(z, mid, laneIndex)) low = mid;
+					else high = mid;
+				}
+				roadSpeedLimit = SafeSpeed(low, 0f);
+			}
+			return;
+		}
+
+		if (leader != null && leader.currentSpeed + 2f < CruiseSpeed &&
+			nearest <= RequiredGap(currentSpeed, leader.currentSpeed) + 12f + ChangeTime * Mathf.Max(0f, currentSpeed - leader.currentSpeed))
+		{
+			if (inner != 0)
+			{
+				if (Fits(z, horizon, inner) && CanMerge(inner, z))
+					targetLane = inner;
+			}
+			else if (!run.Layout.IsTransition && run.Layout.From.LanesPerSide == 1)
+				TryPass(z, distance, run);
+			return;
+		}
+
+		int outer = laneIndex + side;
+		if (keepLeft || returnDelay > 0f || run.Layout.IsTransition ||
+			Mathf.Abs(outer) > run.Layout.From.LanesPerSide ||
+			!Fits(z, horizon + approach * ChangeTime, outer) || !CanMerge(outer, z))
+			return;
+		foreach (var car in traffic)
+		{
+			if (car != null && car != this && car.TravelsForward == TravelsForward &&
+				car.Occupies(outer) && car.WouldCatch(z, CruiseSpeed))
+				return;
+		}
+		targetLane = outer;
+	}
+
+	private bool Fits(float z, float length, int lane) =>
+		variableRoad.TryGetTrafficSpawn(z, direction * length, lane, requiredWidth, out _);
+
+	private bool CanMerge(int lane, float z)
+	{
+		float playerX = road.transform.position.x;
+		float playerZ = direction * (road.transform.position.z - z);
+		float playerSpeed = playerZ > 0f && TravelsForward ? road.ForwardSpeed : road.MaxTravel(ChangeTime) / ChangeTime;
+		double distance = variableRoad.PlayerDistance;
+		float laneX = variableRoad.RunAt(distance).Sample(distance).LaneX(lane);
+		if ((road.CurrentLane == lane || Mathf.Abs(playerX - laneX) < RoadLayout.LaneWidth * 0.8f) &&
+			!ClearForMerge(playerZ, direction * playerSpeed, 6f))
+			return false;
+		foreach (var car in traffic)
+		{
+			if (car == null || car == this || !car.Occupies(lane)) continue;
+			float length = Mathf.Max(Mathf.Abs(car.minZOffset), Mathf.Abs(car.maxZOffset));
+			if (!ClearForMerge(direction * (car.body.position.z - z), direction * car.direction * car.currentSpeed, length))
+				return false;
+		}
+		return true;
+	}
+
+	private bool ClearForMerge(float separation, float otherSpeed, float otherLength)
+	{
+		float gap = Mathf.Abs(separation) - otherLength - Mathf.Max(Mathf.Abs(minZOffset), Mathf.Abs(maxZOffset));
+		float rear = separation > 0f ? currentSpeed : otherSpeed;
+		float front = separation > 0f ? otherSpeed : currentSpeed;
+		if (separation < 0f && leader != null)
+			front = Mathf.Min(front, leader.currentSpeed);
+		return gap >= RequiredGap(rear, Mathf.Max(0f, front)) + ChangeTime * Mathf.Max(0f, rear - front);
+	}
+
+	private void TryPass(float z, double distance, RoadRun run)
+	{
+		// Пока выходим из полосы, продолжаем следовать за лидером.
+		// Для прогноза берём минимальное ускорение на всём диапазоне разгона.
+		if (leader.targetLane != 0 || leader.returnLane != 0 || leader.isCrashed ||
+			leader.CruiseSpeed + 3f >= CruiseSpeed || currentSpeed < leader.CruiseSpeed ||
+			currentSpeed > CruiseSpeed || leader.currentSpeed > leader.CruiseSpeed)
+			return;
+		float gain = direction * (leader.body.position.z + leader.FrontOffset - RearZ)
+			+ GetDesiredGap(leader.CruiseSpeed);
+		float delta = CruiseSpeed - leader.CruiseSpeed;
+		float a = acceleration.At(CruiseSpeed);
+		float initial = Mathf.Clamp(currentSpeed - Braking * ChangeTime - leader.CruiseSpeed, 0f, delta);
+		float ramp = (delta - initial) / a;
+		float rampGain = 0.5f * (initial + delta) * ramp;
+		float chase = gain <= rampGain
+			? (Mathf.Sqrt(initial * initial + 2f * gain * a) - initial) / a
+			: ramp + (gain - rampGain) / delta;
+		float seconds = 2f * ChangeTime + chase + 0.6f;
+		float path = seconds * CruiseSpeed + 10f;
+		double end = distance + direction * path;
+		if (end < run.Start || end > run.End) return;
+
+		float playerGap = direction * (road.transform.position.z - z);
+		if (playerGap >= 0f)
+		{
+			float approach = TravelsForward ? 0f : road.MaxTravel(seconds);
+			if (playerGap < seconds * CruiseSpeed + approach + 15f) return;
+		}
+		else if (-playerGap < 15f + Mathf.Max(0f, direction * road.MaxTravel(seconds) - seconds * leader.CruiseSpeed))
+			return;
+
+		foreach (var car in traffic)
+		{
+			if (car == null || car == this || car == leader) continue;
+			float ahead = direction * (car.body.position.z - z);
+			if (car.returnLane != 0 && Mathf.Abs(ahead) < path + seconds * car.CruiseSpeed)
+				return;
+			if (ahead <= 0f) continue;
+			float approaching = TravelsForward == car.TravelsForward ? 0f :
+				Mathf.Max(car.currentSpeed, Mathf.Min(car.modelLimit, car.baseSpeed + 20f / 3.6f));
+			if (ahead < path + seconds * approaching + GetDesiredGap(CruiseSpeed))
+				return;
+		}
+		passedCar = leader;
+		returnLane = laneIndex;
+		targetLane = -laneIndex;
+		passEnd = end;
+		passUntil = Time.time + seconds;
 	}
 
 	internal void StartCrashEffect()

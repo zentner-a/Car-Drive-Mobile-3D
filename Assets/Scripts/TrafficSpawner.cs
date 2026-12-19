@@ -28,7 +28,10 @@ public class TrafficSpawner : MonoBehaviour
 	[SerializeField] private float[] laneYRotation = { 0f, 0f, 0f };
 
 	private readonly List<TrafficCar> activeCars = new List<TrafficCar>();
-	private int trafficLimit;
+	private const float ReferenceSpeed = 45f; // м/с, задаёт шаг заполнения независимо от модели игрока
+	private const float KeepLeftChance = 0.05f;
+	private DayNightCycle cycle;
+	private RoadGenerator Road => playerController.VariableRoad;
 	private float timer;
 	private CarController playerController;
 	private CarHeadlights playerHeadlights;
@@ -36,7 +39,8 @@ public class TrafficSpawner : MonoBehaviour
 
 	private void Awake()
 	{
-		var car = FindObjectOfType<CarController>();
+		cycle = FindAnyObjectByType<DayNightCycle>();
+		var car = FindAnyObjectByType<CarController>();
 		if (car != null)
 		{
 			playerController = car;
@@ -44,21 +48,48 @@ public class TrafficSpawner : MonoBehaviour
 		}
 	}
 
+	private int LanesAt(float z)
+	{
+		double distance = Road.DistanceAt(z);
+		var section = Road.RunAt(distance).Sample(distance);
+		int lanes = section.MaxLane;
+		while (lanes > 1 && !section.FitsLane(lanes, 2.5f))
+			lanes--;
+		return lanes;
+	}
+
+	private float Density(int lanes)
+	{
+		float daylight = cycle == null ? 1f : Mathf.Lerp(1f, 0.5f, cycle.NightFactor);
+		return (lanes == 1 ? 1f : 0.6f + 0.5f * (lanes - 1)) * daylight;
+	}
+
 	private void Start()
 	{
-		trafficLimit = maxTrafficCars;
-		if (!CanSpawn || playerController.VariableRoad == null || maxTrafficCars <= 0)
+		if (!CanSpawn || Road == null || maxTrafficCars <= 0)
 			return;
 
-		float firstDistance = Mathf.Min(initialSpawnDistance, RoadGenerator.StreamingDistance);
-		float spacing = playerController.CruiseSpeed * spawnInterval;
-		int extraCars = spacing > 0f ? Mathf.CeilToInt((RoadGenerator.StreamingDistance - firstDistance) / spacing) : 0;
-		trafficLimit += extraCars;
+		float spacing = Mathf.Max(10f, ReferenceSpeed * spawnInterval);
+		for (float z = initialSpawnDistance; z < RoadGenerator.StreamingDistance;)
+		{
+			Spawn(z);
+			z += spacing / Density(LanesAt(playerController.transform.position.z + z));
+		}
+	}
 
-		// Fill the road before the first cars from the horizon reach the player.
-		int initialAttempts = extraCars + 1;
-		for (int i = 0; i < initialAttempts; i++)
-			Spawn(Mathf.Lerp(firstDistance, RoadGenerator.StreamingDistance, i / (float)initialAttempts));
+	private int TrafficLimit(float playerZ)
+	{
+		// В окне симуляции могут одновременно находиться несколько разных дорог.
+		const int samples = 8;
+		float sum = 0f;
+		for (int i = 0; i < samples; i++)
+		{
+			float z = playerZ + RoadGenerator.StreamingDistance * (i + 0.5f) / samples;
+			sum += Density(LanesAt(z));
+		}
+		float spacing = Mathf.Max(10f, ReferenceSpeed * spawnInterval);
+		float extra = (RoadGenerator.StreamingDistance - initialSpawnDistance) / spacing;
+		return Mathf.CeilToInt((maxTrafficCars + extra) * sum / samples);
 	}
 
 	private void Update()
@@ -66,11 +97,19 @@ public class TrafficSpawner : MonoBehaviour
 		if (!CanSpawn)
 			return;
 
-		timer += Time.deltaTime;
-		if (timer >= spawnInterval && activeCars.Count < trafficLimit)
+		float playerZ = playerController.transform.position.z;
+		float distance = Road == null ? initialSpawnDistance : RoadGenerator.StreamingDistance;
+		float density = Road == null ? 1f : Density(LanesAt(playerZ + distance));
+		// На высокой скорости не оставляем длинные пустые участки между попытками.
+		float pace = Road == null ? 1f : Mathf.Max(1f, Road.ScrollSpeed / ReferenceSpeed);
+		timer += Time.deltaTime * density * pace;
+		if (timer >= spawnInterval && maxTrafficCars > 0)
 		{
-			Spawn(playerController.VariableRoad == null ? initialSpawnDistance : RoadGenerator.StreamingDistance);
-			timer = 0f;
+			int limit = Road == null ? maxTrafficCars : TrafficLimit(playerZ);
+			int before = activeCars.Count;
+			if (before < limit)
+				Spawn(distance);
+			timer = Road != null && activeCars.Count == before ? Mathf.Max(0f, spawnInterval - 0.35f) : 0f;
 		}
 
 		// При стоящем игроке попутные машины могут уехать за пределы дороги впереди.
@@ -123,40 +162,79 @@ public class TrafficSpawner : MonoBehaviour
 		}
 	}
 
+	private static float SampleKmh(float roll)
+	{
+		if (roll < 0.01f) return Random.Range(60f, 75f);
+		if (roll < 0.21f) return Random.Range(75f, 85f);
+		if (roll < 0.43f) return Random.Range(85f, 95f);
+		if (roll < 0.49f) return Random.Range(95f, 100f);
+		if (roll < 0.91f) return Random.Range(100f, 110f);
+		if (roll < 0.99f) return Random.Range(110f, 120f);
+		if (roll < 0.999f) return Random.Range(120f, 130f);
+		return Random.Range(130f, 200f);
+	}
+
 	private void SpawnOnVariableRoad(GameObject prefab, Bounds modelBounds, float spawnDistance)
 	{
-		const int MaximumLanesPerDirection = RoadLayout.MaxLanesPerSide;
-		float positionZ = playerController.transform.position.z + spawnDistance;
-		float playerMinimumSpeed = Mathf.Max(0.1f, playerController.MinimumForwardSpeed);
-		float requiredWidth = modelBounds.size.x * Mathf.Abs(prefab.transform.localScale.x) + 0.25f;
-		int firstLane = Random.Range(0, MaximumLanesPerDirection * 2);
+		var entry = playerHeadlights != null ? playerHeadlights.PerformanceFor(prefab) : null;
+		if (entry == null || entry.maxSpeedKmh <= 0f)
+			return;
 
-		for (int i = 0; i < MaximumLanesPerDirection * 2; i++)
+		float z = playerController.transform.position.z + spawnDistance;
+		int lanes = LanesAt(z);
+		float bonus = lanes > 1 ? 20f : 0f;
+		float baseKmh = SampleKmh(Random.value);
+		float kmh = Mathf.Min(entry.maxSpeedKmh, baseKmh + bonus);
+		float speed = kmh / 3.6f;
+		float width = modelBounds.size.x * Mathf.Abs(prefab.transform.localScale.x) + 0.25f;
+		int sign = Random.value < 0.5f ? -1 : 1;
+		bool keepLeft = Random.value < KeepLeftChance;
+
+		for (int side = 0; side < 2; side++, sign = -sign)
 		{
-			int laneOrder = (firstLane + i) % (MaximumLanesPerDirection * 2);
-			bool oncoming = laneOrder < MaximumLanesPerDirection;
-			int lane = oncoming ? -(laneOrder + 1) : laneOrder - MaximumLanesPerDirection + 1;
-			float randomSpeed = Random.Range(minSpeed, maxSpeed);
-			float speed = oncoming ? randomSpeed : Mathf.Min(randomSpeed, playerMinimumSpeed * 0.6f);
-			float relativeSpeed = playerMinimumSpeed + (oncoming ? speed : -speed);
-			float travelDistance = (spawnDistance - removeZ + 8f) * speed / relativeSpeed + 4f;
-			travelDistance = oncoming ? -travelDistance : travelDistance;
-
-			if (!playerController.VariableRoad.TryGetTrafficSpawn(
-				positionZ, travelDistance, lane, requiredWidth, out float laneX))
-				continue;
-
-			var previous = FindFarthestCarInLane(lane);
-			Quaternion rotation = Quaternion.Euler(0f, oncoming ? 180f : 0f, 0f);
-			if (previous != null)
+			var rotation = Quaternion.Euler(0f, sign < 0 ? 180f : 0f, 0f);
+			var matrix = Matrix4x4.TRS(Vector3.zero, rotation, prefab.transform.localScale);
+			Vector2 bounds = TrafficCar.GetZOffsets(modelBounds, matrix) + Vector2.one * z;
+			int chosen = 0;
+			float chosenX = 0f;
+			// На въезде на разделённую трассу встречное направление перекрыто.
+			if (sign < 0)
 			{
-				var modelToLane = Matrix4x4.TRS(Vector3.zero, rotation, prefab.transform.localScale);
-				float spawnNearZ = positionZ + TrafficCar.GetZOffsets(modelBounds, modelToLane).x;
-				if (!previous.HasSpawnGap(spawnNearZ, speed))
+				float travel = (spawnDistance - removeZ + 8f) * speed / (speed + playerController.MinimumForwardSpeed);
+				if (!Road.TryGetTrafficSpawn(z, -travel, -1, width, out _))
 					continue;
 			}
+			float lookAhead = TrafficCar.RequiredGap(speed, 0f) + speed;
+			for (int i = 0; i < lanes; i++)
+			{
+				int lane = sign * (keepLeft ? i + 1 : lanes - i);
+				if (!Road.TryGetTrafficSpawn(z, sign * lookAhead, lane, width, out float x))
+					continue;
 
-			SpawnInLane(prefab, lane, laneX, positionZ, rotation, previous, speed);
+				bool safe = true;
+				bool catchingUp = false;
+				foreach (var car in activeCars)
+				{
+					if (car == null) continue;
+					if (!car.AllowsSpawn(lane, bounds, sign * speed))
+					{
+						safe = false;
+						break;
+					}
+					if (car.Occupies(lane) && car.WouldCatch(z, speed))
+						catchingUp = true;
+				}
+				if (!safe) continue;
+				// Если обгон невозможен, оставляем первую безопасную полосу.
+				if (chosen == 0 || !catchingUp)
+				{
+					chosen = lane;
+					chosenX = x;
+				}
+				if (keepLeft || !catchingUp) break;
+			}
+			if (chosen == 0) continue;
+			SpawnInLane(prefab, chosen, chosenX, z, rotation, null, speed, entry, baseKmh, keepLeft);
 			return;
 		}
 	}
@@ -175,7 +253,7 @@ public class TrafficSpawner : MonoBehaviour
 	}
 
 	private void SpawnInLane(GameObject prefab, int lane, float x, float positionZ, Quaternion rotation,
-		TrafficCar previous, float speed)
+		TrafficCar previous, float speed, CarHeadlightCatalogEntry entry = null, float baseKmh = 0f, bool keepLeft = false)
 	{
 		Vector3 pos = new Vector3(x, 0f, positionZ);
 		GameObject go = Instantiate(prefab, pos, rotation);
@@ -184,7 +262,7 @@ public class TrafficSpawner : MonoBehaviour
 			traffic = go.AddComponent<TrafficCar>();
 		traffic.laneIndex = lane;
 		traffic.speed = speed;
-		traffic.SetupMovement(playerController, playerController.VariableRoad);
+		traffic.SetupMovement(playerController, Road, activeCars, entry, baseKmh, keepLeft);
 		traffic.SetBodyColor(new Color(Random.value, Random.value, Random.value, 1f));
 		if (playerHeadlights != null)
 			playerHeadlights.CreateForTraffic(prefab, go);

@@ -23,9 +23,7 @@ public class CarController : MonoBehaviour
 
 	private const float ShoulderDeceleration = 20f;
 	private const float HundredKmh = 100f / 3.6f;
-	private const float CurveShape = 3.25f;
-	private float initialAcceleration = 7f;
-	private float curveFactor;
+	private CarAcceleration acceleration = new CarAcceleration(null, 0f, 7f);
 	private float brakingDeceleration = 10f;
 
 	private int currentLaneIndex;
@@ -55,11 +53,7 @@ public class CarController : MonoBehaviour
 		if (entry.maxSpeedKmh > 0f)
 			forwardSpeed = entry.maxSpeedKmh / 3.6f;
 		if (entry.zeroToHundredSeconds > 0f && forwardSpeed > 0f)
-		{
-			// t(v) = v * (1 + k * (v / vmax)²) / a0. Подбираем a0 по времени 0–100.
-			curveFactor = CurveShape / (forwardSpeed * forwardSpeed);
-			initialAcceleration = HundredKmh * (1f + curveFactor * HundredKmh * HundredKmh) / entry.zeroToHundredSeconds;
-		}
+			acceleration = new CarAcceleration(entry, forwardSpeed, 7f);
 
 		float stoppingDistance = entry.brakeProfile switch
 		{
@@ -70,9 +64,12 @@ public class CarController : MonoBehaviour
 		brakingDeceleration = HundredKmh * HundredKmh / (2f * stoppingDistance);
 	}
 
-	private float AccelerationAt(float speed)
+	// Верхняя оценка пути при полном газе. Ускорение падает с ростом скорости.
+	internal float MaxTravel(float seconds)
 	{
-		return initialAcceleration / (1f + 3f * curveFactor * speed * speed);
+		float a = acceleration.At(currentSpeed);
+		float ramp = Mathf.Min(seconds, Mathf.Max(0f, forwardSpeed - currentSpeed) / a);
+		return ramp * (currentSpeed + 0.5f * a * ramp) + (seconds - ramp) * forwardSpeed;
 	}
 
 	private float NextSpeed(float speed, float target, bool braking, float deltaTime)
@@ -84,8 +81,8 @@ public class CarController : MonoBehaviour
 		}
 
 		// Оцениваем ускорение в середине шага, в том числе при отпускании тормоза.
-		float midpoint = speed + 0.5f * deltaTime * AccelerationAt(speed);
-		return Mathf.Min(target, speed + deltaTime * AccelerationAt(midpoint));
+		float midpoint = speed + 0.5f * deltaTime * acceleration.At(speed);
+		return Mathf.Min(target, speed + deltaTime * acceleration.At(midpoint));
 	}
 
 	private void Awake()
@@ -456,4 +453,25 @@ public class CarController : MonoBehaviour
 		}
 		return result;
 	}
+}
+
+internal readonly struct CarAcceleration
+{
+	private readonly float initialAcceleration;
+	private readonly float curveFactor;
+
+	internal CarAcceleration(CarHeadlightCatalogEntry entry, float maxSpeedMps, float fallbackAcceleration)
+	{
+		initialAcceleration = fallbackAcceleration;
+		curveFactor = 0f;
+		if (entry != null && entry.zeroToHundredSeconds > 0f && maxSpeedMps > 0f)
+		{
+			const float hundredKmh = 100f / 3.6f;
+			// t(v) = v * (1 + k * (v / vmax)²) / a0. Подбираем a0 по времени 0–100.
+			curveFactor = 3.25f / (maxSpeedMps * maxSpeedMps);
+			initialAcceleration = hundredKmh * (1f + curveFactor * hundredKmh * hundredKmh) / entry.zeroToHundredSeconds;
+		}
+	}
+
+	internal float At(float speed) => initialAcceleration / (1f + 3f * curveFactor * speed * speed);
 }

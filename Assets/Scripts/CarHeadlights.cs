@@ -25,6 +25,8 @@ public class CarHeadlights : MonoBehaviour
 
 	internal float NightAngleThreshold => nightAngleThreshold;
 
+	internal CarHeadlightCatalogEntry PerformanceFor(GameObject model) => catalog != null ? catalog.GetEntry(model) : null;
+
 	private void Awake()
 	{
 		// У машины игрока модель подгружается PlayerCarLoader'ом в рантайме,
