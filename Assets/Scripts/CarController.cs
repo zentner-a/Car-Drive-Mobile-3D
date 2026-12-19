@@ -11,7 +11,7 @@ public class CarController : MonoBehaviour
 	[Header("Lanes")]
 	[SerializeField] private int laneCount = 3;
 	[SerializeField] private float laneWidth = 3.5f;
-	[SerializeField] [Min(1f), InspectorName("Скорость на обочине (км/ч)")] private float shoulderSpeedKmh = 55f;
+	[SerializeField] [Min(1f), InspectorName("Скорость на грунтовой обочине (км/ч)")] private float shoulderSpeedKmh = 55f;
 
 	[Header("Visual")]
 	[SerializeField] [Tooltip("Смещение визуала машины относительно центра полосы, если pivot модели в FBX не по центру.")] private float visualCenterOffset = 0f;
@@ -252,7 +252,7 @@ public class CarController : MonoBehaviour
 			Crash();
 			return false;
 		}
-		if (slice.IsOnShoulder(nextCenter))
+		if (slice.IsGravel(nextCenter))
 			targetSpeed = MinimumForwardSpeed;
 		return true;
 	}
