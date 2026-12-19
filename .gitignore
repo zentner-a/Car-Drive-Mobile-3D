@@ -149,3 +149,4 @@ crashlytics-build.properties
 !/.agents/skills/
 /.agents/skills/*
 !/.agents/skills/karpathy-guidelines/
+!/.agents/car_prompt/
