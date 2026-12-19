@@ -30,6 +30,7 @@ public class DayNightCycle : MonoBehaviour
 	private static readonly Vector3 OrbitNormal = Vector3.Cross(SunriseDirection, NoonDirection);
 	private float dayAmbientIntensity;
 	private float dayReflectionIntensity;
+	internal float TimeOfDay => timeOfDay;
 	internal float NightFactor { get; private set; }
 	internal float SunElevation { get; private set; }
 

@@ -39,6 +39,9 @@ public class TrafficCar : MonoBehaviour
 	private BoxCollider hitbox;
 	private Rigidbody body;
 	private Material bodyPaint;
+	private Material cargoPaint;
+	private ArticulatedTruck truck;
+	private Vector3 expectedPosition;
 	private CarController road;
 	private RoadGenerator variableRoad;
 	private TrafficCar leader;
@@ -58,7 +61,8 @@ public class TrafficCar : MonoBehaviour
 	{
 		direction = transform.forward.z < 0f ? -1f : 1f;
 		currentSpeed = CruiseSpeed;
-		if (GetComponent<CarBrakeLights>() == null)
+		truck = GetComponent<ArticulatedTruck>();
+		if (truck == null && GetComponent<CarBrakeLights>() == null)
 			gameObject.AddComponent<CarBrakeLights>();
 
 		// Назначаем тег Traffic, если он существует в проекте; иначе пропускаем,
@@ -70,7 +74,13 @@ public class TrafficCar : MonoBehaviour
 		if (hitbox == null)
 			hitbox = gameObject.AddComponent<BoxCollider>();
 		hitbox.isTrigger = true;
-		CarHitbox.FitToModel(hitbox);
+		if (truck == null)
+			CarHitbox.FitToModel(hitbox);
+		else
+		{
+			hitbox.center = truck.Pair.Tractor.Bounds.center;
+			hitbox.size = truck.Pair.Tractor.Bounds.size;
+		}
 
 		foreach (var lamp in GetComponentsInChildren<Light>())
 			lamp.enabled = false;
@@ -82,14 +92,27 @@ public class TrafficCar : MonoBehaviour
 		body.useGravity = false;
 		body.interpolation = RigidbodyInterpolation.Interpolate;
 
-		Vector2 zOffsets = GetZOffsets(new Bounds(hitbox.center, hitbox.size), transform.localToWorldMatrix);
+		UpdateOffsets();
+	}
+
+	private void UpdateOffsets()
+	{
+		Vector2 zOffsets = GetZOffsets(truck != null ? truck.LocalBounds : new Bounds(hitbox.center, hitbox.size),
+			transform.localToWorldMatrix);
 		minZOffset = zOffsets.x;
 		maxZOffset = zOffsets.y;
 	}
 
 	internal void SetBodyColor(Color srgbColor)
 	{
-		if (bodyPaint == null)
+		SetPaint(BodyPaintName, ref bodyPaint, srgbColor);
+		if (truck != null && truck.Pair.Trailer != null)
+			SetPaint("CargoPaint", ref cargoPaint, new Color(Random.value, Random.value, Random.value));
+	}
+
+	private void SetPaint(string materialName, ref Material paint, Color color)
+	{
+		if (paint == null)
 		{
 			foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
 			{
@@ -98,11 +121,11 @@ public class TrafficCar : MonoBehaviour
 				for (int i = 0; i < materials.Length; i++)
 				{
 					var source = materials[i];
-					if (source == null || source.name != BodyPaintName || !source.HasProperty(BaseColor))
+					if (source == null || source.name != materialName || !source.HasProperty(BaseColor))
 						continue;
 
-					bodyPaint ??= new Material(source);
-					materials[i] = bodyPaint;
+					paint ??= new Material(source);
+					materials[i] = paint;
 					changed = true;
 				}
 				if (changed)
@@ -110,14 +133,16 @@ public class TrafficCar : MonoBehaviour
 			}
 		}
 
-		if (bodyPaint != null)
-			bodyPaint.SetColor(BaseColor, srgbColor);
+		if (paint != null)
+			paint.SetColor(BaseColor, color);
 	}
 
 	private void OnDestroy()
 	{
 		if (bodyPaint != null)
 			Destroy(bodyPaint);
+		if (cargoPaint != null)
+			Destroy(cargoPaint);
 	}
 
 	internal static Vector2 GetZOffsets(Bounds bounds, Matrix4x4 localToWorld)
@@ -142,6 +167,52 @@ public class TrafficCar : MonoBehaviour
 		Mathf.Max(0f, variableRoad == null && TravelsForward
 			? (road != null ? road.CruiseSpeed : RoadScrollSpeed) - configuredSpeed : configuredSpeed);
 
+	// Зеркала тягача помещаются в полосу, но оставляют меньше штатных 25 см.
+	internal static float RequiredWidth(float width, bool articulated) =>
+		articulated ? Mathf.Min(width + 0.25f, RoadLayout.LaneWidth) : width + 0.25f;
+
+	internal bool ShouldDespawn(float behind, float ahead)
+	{
+		if (isCrashed) return false;
+		var bounds = WorldZBounds;
+		return bounds.y < behind || bounds.x > ahead;
+	}
+
+	internal void Forget(TrafficCar removed)
+	{
+		if (leader == removed) leader = null;
+		if (passedCar == removed) passedCar = null;
+	}
+
+	internal void Despawn()
+	{
+		if (truck == null)
+		{
+			Destroy(gameObject);
+			return;
+		}
+		gameObject.SetActive(false);
+		leader = passedCar = null;
+		traffic = null;
+		truck.Pair.Pool.Push(this);
+	}
+
+	internal void ResetForSpawn(Vector3 position, Quaternion rotation)
+	{
+		body.position = position;
+		body.rotation = rotation;
+		transform.SetPositionAndRotation(position, rotation);
+		direction = transform.forward.z < 0f ? -1f : 1f;
+		targetLane = returnLane = 0;
+		decisionTimer = returnDelay = changeProgress = passUntil = 0f;
+		passEnd = 0d;
+		roadSpeedLimit = float.PositiveInfinity;
+		IsBraking = false;
+		truck.ResetPose();
+		UpdateOffsets();
+		gameObject.SetActive(true);
+	}
+
 	internal void SetupMovement(CarController roadController, RoadGenerator currentRoad, List<TrafficCar> cars,
 		CarHeadlightCatalogEntry entry, float baseKmh, bool keepLeft)
 	{
@@ -154,7 +225,8 @@ public class TrafficCar : MonoBehaviour
 		acceleration = new CarAcceleration(entry, modelLimit, 2.2f);
 		if (entry != null)
 			emergencyBraking = CarController.BrakingFor(entry.brakeProfile);
-		requiredWidth = hitbox.size.x * Mathf.Abs(transform.lossyScale.x) + 0.25f;
+		requiredWidth = RequiredWidth(truck != null ? truck.Pair.Bounds.size.x :
+			hitbox.size.x * Mathf.Abs(transform.lossyScale.x), truck != null);
 		currentSpeed = CruiseSpeed;
 		if (variableRoad != null)
 		{
@@ -162,6 +234,7 @@ public class TrafficCar : MonoBehaviour
 			position.x = GetRoadX(position.z);
 			body.position = position;
 			transform.position = position;
+			expectedPosition = position;
 		}
 	}
 
@@ -184,6 +257,12 @@ public class TrafficCar : MonoBehaviour
 			return;
 
 		Vector3 position = body.position;
+		bool teleported = truck != null && (position - expectedPosition).sqrMagnitude > 0.01f;
+		if (teleported)
+		{
+			truck.ResetPose();
+			UpdateOffsets();
+		}
 		if (variableRoad != null)
 			UpdateTraffic(position.z);
 		float targetSpeed = Mathf.Min(roadSpeedLimit, leader == null ? CruiseSpeed : GetFollowingSpeed());
@@ -214,6 +293,13 @@ public class TrafficCar : MonoBehaviour
 		position.z = stoppedZ + direction * currentSpeed * deltaTime;
 		if (variableRoad != null)
 			position.x = GetRoadX(position.z);
+		if (truck != null)
+		{
+			if (!teleported)
+				truck.Advance(direction * (position.x - body.position.x), currentSpeed * deltaTime);
+			expectedPosition = position;
+			UpdateOffsets();
+		}
 		body.MovePosition(position);
 	}
 
@@ -221,7 +307,8 @@ public class TrafficCar : MonoBehaviour
 	private float WorldVelocityZ => isCrashed ? 0f : direction * currentSpeed - RoadScrollSpeed;
 
 	private Vector2 WorldZBounds => isCrashed
-		? GetZOffsets(new Bounds(hitbox.center, hitbox.size), transform.localToWorldMatrix) + Vector2.one * transform.position.z
+		? GetZOffsets(truck != null ? truck.LocalBounds : new Bounds(hitbox.center, hitbox.size),
+			transform.localToWorldMatrix) + Vector2.one * transform.position.z
 		: new Vector2(minZOffset, maxZOffset) + Vector2.one * body.position.z;
 
 	private float RearZ
@@ -260,15 +347,26 @@ public class TrafficCar : MonoBehaviour
 		return leading + Mathf.Sqrt(response * response + 2f * Braking * room) - response;
 	}
 
-	internal bool WouldCatch(float z, float speed)
+	internal bool WouldCatch(float frontZ, float speed)
 	{
-		float distance = direction * (RearZ - z);
+		float distance = direction * (RearZ - frontZ);
 		float closing = speed - currentSpeed;
 		return distance > 0f && closing > 0f &&
-			distance < 6f + RequiredGap(speed, currentSpeed) + 5f * closing;
+			distance < RequiredGap(speed, currentSpeed) + 5f * closing;
 	}
 
-	internal bool Occupies(int lane) => laneIndex == lane || targetLane == lane;
+	internal bool Occupies(int lane)
+	{
+		if (lane == 0) return false;
+		if (laneIndex == lane || targetLane == lane) return true;
+		if (truck == null || truck.Pair.Trailer == null) return false;
+		// Кабина уже завершила манёвр, но задний свес ещё может занимать соседнюю полосу.
+		double distance = variableRoad.DistanceAt(RearZ);
+		float x = variableRoad.RunAt(distance).Sample(distance).LaneX(lane);
+		Bounds bounds = truck.LocalBounds;
+		float center = body.position.x + direction * bounds.center.x;
+		return Mathf.Abs(x - center) < bounds.extents.x + RoadLayout.LaneWidth * 0.5f;
+	}
 
 	internal bool AllowsSpawn(int lane, Vector2 bounds, float velocity)
 	{
@@ -276,7 +374,7 @@ public class TrafficCar : MonoBehaviour
 		{
 			float near = TravelsForward ? bounds.x : bounds.y;
 			float closing = Mathf.Max(0f, -direction * velocity);
-			if (direction * (near - body.position.z) >= 0f &&
+			if (direction * (near - RearZ) >= 0f &&
 				direction * (variableRoad.DistanceAt(near) - passEnd) <= closing * Mathf.Max(0f, passUntil - Time.time))
 				return false;
 		}
@@ -296,7 +394,8 @@ public class TrafficCar : MonoBehaviour
 	{
 		if (targetLane != 0)
 		{
-			changeProgress += Time.fixedDeltaTime / ChangeTime;
+			if (truck == null || currentSpeed > 0f)
+				changeProgress += Time.fixedDeltaTime / ChangeTime;
 			if (changeProgress >= 1f)
 			{
 				laneIndex = targetLane;
@@ -315,12 +414,12 @@ public class TrafficCar : MonoBehaviour
 		float nearest = float.PositiveInfinity;
 		foreach (var car in traffic)
 		{
-			if (car == null || car == this || TravelsForward != car.TravelsForward ||
-				(!car.Occupies(laneIndex) && (targetLane == 0 || !car.Occupies(targetLane))))
-				continue;
-			if (car == passedCar && laneIndex != returnLane) continue;
-			float ahead = direction * (car.body.position.z - z);
-			if (ahead > 0f && ahead < nearest)
+			if (car == null || car == this || TravelsForward != car.TravelsForward) continue;
+			if (!car.Occupies(laneIndex) && (targetLane == 0 || !car.Occupies(targetLane)) &&
+				(truck == null || (!Occupies(car.laneIndex) && !Occupies(car.targetLane)))) continue;
+			if (car == passedCar && laneIndex != returnLane && !Occupies(returnLane)) continue;
+			float ahead = direction * (car.RearZ - z - FrontOffset);
+			if (direction * (car.RearZ - RearZ) > 0f && ahead < nearest)
 			{
 				nearest = ahead;
 				leader = car;
@@ -329,8 +428,9 @@ public class TrafficCar : MonoBehaviour
 
 		if (returnLane != 0)
 		{
-			if (targetLane == 0 && (passedCar == null ||
-				direction * (RearZ - passedCar.body.position.z - passedCar.FrontOffset) >= GetDesiredGap(passedCar.currentSpeed)))
+			bool clear = passedCar == null ||
+				direction * (RearZ - passedCar.body.position.z - passedCar.FrontOffset) >= GetDesiredGap(passedCar.currentSpeed);
+			if (targetLane == 0 && clear && CanMerge(returnLane, z))
 				targetLane = returnLane;
 			return;
 		}
@@ -387,43 +487,52 @@ public class TrafficCar : MonoBehaviour
 		foreach (var car in traffic)
 		{
 			if (car != null && car != this && car.TravelsForward == TravelsForward &&
-				car.Occupies(outer) && car.WouldCatch(z, CruiseSpeed))
+				car.Occupies(outer) && car.WouldCatch(z + FrontOffset, CruiseSpeed))
 				return;
 		}
 		targetLane = outer;
 	}
 
 	private bool Fits(float z, float length, int lane) =>
-		variableRoad.TryGetTrafficSpawn(z, direction * length, lane, requiredWidth, out _);
+		variableRoad.TryGetTrafficSpawn(z, direction * length, lane, requiredWidth, out _, minZOffset, maxZOffset);
 
 	private bool CanMerge(int lane, float z)
 	{
-		float playerX = road.transform.position.x;
-		float playerZ = direction * (road.transform.position.z - z);
-		float playerSpeed = playerZ > 0f && TravelsForward ? road.ForwardSpeed : road.MaxTravel(ChangeTime) / ChangeTime;
+		// Резервируем обе полосы до выхода хвоста. Проверяем сближение за весь манёвр.
+		float duration = ChangeTime;
+		if (truck != null && truck.Pair.Trailer != null) duration += Mathf.Abs(RearZ - z) / Mathf.Max(1f, currentSpeed);
 		double distance = variableRoad.PlayerDistance;
 		float laneX = variableRoad.RunAt(distance).Sample(distance).LaneX(lane);
-		if ((road.CurrentLane == lane || Mathf.Abs(playerX - laneX) < RoadLayout.LaneWidth * 0.8f) &&
-			!ClearForMerge(playerZ, direction * playerSpeed, 6f))
+		float halfLane = RoadLayout.LaneWidth * 0.5f;
+		var player = road.WorldZBounds;
+		float playerSpeed = TravelsForward && player.x > z + FrontOffset
+			? road.ForwardSpeed : road.MaxTravel(duration) / duration;
+		if ((road.CurrentLane == lane || road.OverlapsX(laneX - halfLane, laneX + halfLane)) &&
+			!ClearForMerge(player, direction * playerSpeed, duration))
 			return false;
 		foreach (var car in traffic)
 		{
 			if (car == null || car == this || !car.Occupies(lane)) continue;
-			float length = Mathf.Max(Mathf.Abs(car.minZOffset), Mathf.Abs(car.maxZOffset));
-			if (!ClearForMerge(direction * (car.body.position.z - z), direction * car.direction * car.currentSpeed, length))
+			if (!ClearForMerge(car.WorldZBounds, direction * car.direction * car.currentSpeed, duration))
 				return false;
 		}
 		return true;
 	}
 
-	private bool ClearForMerge(float separation, float otherSpeed, float otherLength)
+	private bool ClearForMerge(Vector2 other, float otherSpeed, float duration)
 	{
-		float gap = Mathf.Abs(separation) - otherLength - Mathf.Max(Mathf.Abs(minZOffset), Mathf.Abs(maxZOffset));
-		float rear = separation > 0f ? currentSpeed : otherSpeed;
-		float front = separation > 0f ? otherSpeed : currentSpeed;
-		if (separation < 0f && leader != null)
+		var own = WorldZBounds;
+		float forwardGap = TravelsForward ? other.x - own.y : own.x - other.y;
+		float backwardGap = TravelsForward ? own.x - other.y : other.x - own.y;
+		if (truck != null) backwardGap -= truck.Pair.RearSwing;
+		if (forwardGap < 0f && backwardGap < 0f) return false;
+		bool ahead = forwardGap >= 0f;
+		float rear = ahead ? currentSpeed : otherSpeed;
+		float front = ahead ? otherSpeed : currentSpeed;
+		if (!ahead && leader != null)
 			front = Mathf.Min(front, leader.currentSpeed);
-		return gap >= RequiredGap(rear, Mathf.Max(0f, front)) + ChangeTime * Mathf.Max(0f, rear - front);
+		return (ahead ? forwardGap : backwardGap) >= RequiredGap(rear, Mathf.Max(0f, front))
+			+ duration * Mathf.Max(0f, rear - front);
 	}
 
 	private void TryPass(float z, double distance, RoadRun run)
@@ -447,24 +556,30 @@ public class TrafficCar : MonoBehaviour
 		float seconds = 2f * ChangeTime + chase + 0.6f;
 		float path = seconds * CruiseSpeed + 10f;
 		double end = distance + direction * path;
-		if (end < run.Start || end > run.End) return;
+		if (end + minZOffset < run.Start || end + maxZOffset > run.End ||
+			distance + minZOffset < run.Start || distance + maxZOffset > run.End ||
+			!CanMerge(-laneIndex, z)) return;
 
-		float playerGap = direction * (road.transform.position.z - z);
+		var player = road.WorldZBounds;
+		float playerGap = direction * ((TravelsForward ? player.x : player.y) - z - FrontOffset);
 		if (playerGap >= 0f)
 		{
 			float approach = TravelsForward ? 0f : road.MaxTravel(seconds);
 			if (playerGap < seconds * CruiseSpeed + approach + 15f) return;
 		}
-		else if (-playerGap < 15f + Mathf.Max(0f, direction * road.MaxTravel(seconds) - seconds * leader.CruiseSpeed))
+		else if (direction * (RearZ - (TravelsForward ? player.y : player.x)) <
+			15f + Mathf.Max(0f, direction * road.MaxTravel(seconds) - seconds * leader.CruiseSpeed))
 			return;
 
 		foreach (var car in traffic)
 		{
 			if (car == null || car == this || car == leader) continue;
-			float ahead = direction * (car.body.position.z - z);
-			if (car.returnLane != 0 && Mathf.Abs(ahead) < path + seconds * car.CruiseSpeed)
+			var bounds = car.WorldZBounds;
+			float ahead = direction * ((TravelsForward ? bounds.x : bounds.y) - z - FrontOffset);
+			float behind = direction * (RearZ - (TravelsForward ? bounds.y : bounds.x));
+			if (car.returnLane != 0 && Mathf.Max(ahead, behind) < path + seconds * car.CruiseSpeed)
 				return;
-			if (ahead <= 0f) continue;
+			if (behind >= 0f) continue;
 			float approaching = TravelsForward == car.TravelsForward ? 0f :
 				Mathf.Max(car.currentSpeed, Mathf.Min(car.modelLimit, car.baseSpeed + 20f / 3.6f));
 			if (ahead < path + seconds * approaching + GetDesiredGap(CruiseSpeed))
@@ -473,7 +588,7 @@ public class TrafficCar : MonoBehaviour
 		passedCar = leader;
 		returnLane = laneIndex;
 		targetLane = -laneIndex;
-		passEnd = end;
+		passEnd = end + FrontOffset;
 		passUntil = Time.time + seconds;
 	}
 
@@ -488,6 +603,7 @@ public class TrafficCar : MonoBehaviour
 
 		// Отключаем коллайдер, чтобы не было повторных срабатываний
 		hitbox.enabled = false;
+		if (truck != null && truck.TrailerCollider != null) truck.TrailerCollider.enabled = false;
 		body.interpolation = RigidbodyInterpolation.None;
 
 		if (crashRoutine != null)

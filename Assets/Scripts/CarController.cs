@@ -36,6 +36,12 @@ public class CarController : MonoBehaviour
 	private float rearOffset;
 	internal RoadGenerator VariableRoad { get; private set; }
 	internal float CruiseSpeed => forwardSpeed;
+	internal Vector2 WorldZBounds => new Vector2(rearOffset, frontOffset) + Vector2.one * body.position.z;
+	internal bool OverlapsX(float min, float max)
+	{
+		float center = body.position.x + hitboxCenterX;
+		return center + halfCarWidth >= min && center - halfCarWidth <= max;
+	}
 	internal float MinimumForwardSpeed => Mathf.Min(forwardSpeed, shoulderSpeedKmh / 3.6f);
 	internal bool IsBraking => isActiveAndEnabled && !isCrashed && subscribedInput != null && subscribedInput.IsBraking;
 
@@ -306,7 +312,7 @@ public class CarController : MonoBehaviour
 
 	private void OnTriggerEnter(Collider other)
 	{
-		if (!other.TryGetComponent<TrafficCar>(out var traffic))
+		if (other.attachedRigidbody == null || !other.attachedRigidbody.TryGetComponent<TrafficCar>(out var traffic))
 			return;
 
 		traffic.StartCrashEffect();

@@ -172,6 +172,8 @@ public class CarHeadlights : MonoBehaviour
 		}
 	}
 
+	private void OnEnable() => UpdateLighting(force: true);
+
 	private void LateUpdate() => UpdateLighting();
 
 	private void UpdateLighting(bool force = false)

@@ -4,8 +4,40 @@ using UnityEngine.Serialization;
 
 public class TrafficSpawner : MonoBehaviour
 {
+	internal enum VehicleKind { None, Car, SmallTruck, Articulated, SoloTractor }
+
+	[System.Serializable]
+	internal struct TrafficMix
+	{
+		[Range(0, 100), InspectorName("Легковые")] public int cars;
+		[Range(0, 100), InspectorName("Малые грузовики")] public int smallTrucks;
+		[Range(0, 100), InspectorName("Все тягачи")] public int tractors;
+		[Range(0, 100), InspectorName("Без прицепа, % тягачей")] public int soloPercent;
+
+		internal VehicleKind Pick(bool hasCars, bool hasTrucks)
+		{
+			int carWeight = hasCars ? cars : 0;
+			int total = carWeight + (hasTrucks ? smallTrucks + tractors : 0);
+			if (total == 0) return VehicleKind.None;
+			int roll = Random.Range(0, total);
+			if (roll < carWeight) return VehicleKind.Car;
+			if (roll < carWeight + smallTrucks) return VehicleKind.SmallTruck;
+			return Random.Range(0, 100) < soloPercent ? VehicleKind.SoloTractor : VehicleKind.Articulated;
+		}
+	}
+
 	[Header("Модели трафика")]
 	[SerializeField] private TrafficCarCatalog trafficCatalog;
+	[Header("Состав трафика (относительные веса)")]
+	[SerializeField, InspectorName("День (06:00–22:00)")]
+	private TrafficMix dayTraffic = new() { cars = 77, smallTrucks = 10, tractors = 13, soloPercent = 3 };
+	[SerializeField, InspectorName("Ночь (22:00–06:00)")]
+	private TrafficMix nightTraffic = new() { cars = 37, smallTrucks = 7, tractors = 56, soloPercent = 2 };
+	private TruckFleet fleet;
+	private readonly List<(CarHeadlightCatalogEntry entry, Bounds bounds)> cars = new();
+	private readonly List<(CarHeadlightCatalogEntry entry, Bounds bounds)> trucks = new();
+	private VehicleKind pendingKind;
+	private bool pendingNight;
 
 	[Header("Плотность трафика")]
 	[SerializeField] [Tooltip("Базовый лимит машин. На процедурной дороге добавляется запас для дальнего спавна.")] private int maxTrafficCars = 9;
@@ -38,6 +70,8 @@ public class TrafficSpawner : MonoBehaviour
 	private bool CanSpawn => playerController != null && trafficCatalog != null && (trafficCatalog.Models.Count > 0 ||
 		(Road != null && trafficCatalog.Trucks.Count > 0));
 
+	private void OnValidate() => pendingKind = VehicleKind.None;
+
 	private void Awake()
 	{
 		cycle = FindAnyObjectByType<DayNightCycle>();
@@ -67,14 +101,28 @@ public class TrafficSpawner : MonoBehaviour
 
 	private void Start()
 	{
-		if (!CanSpawn || Road == null || maxTrafficCars <= 0)
+		if (!CanSpawn || Road == null || playerHeadlights == null)
 			return;
 
+		fleet = new TruckFleet(trafficCatalog.Tractors, trafficCatalog.Trailers);
+		CollectProfiles(trafficCatalog.Models, cars);
+		CollectProfiles(trafficCatalog.Trucks, trucks);
+		if (maxTrafficCars <= 0) return;
 		float spacing = Mathf.Max(10f, ReferenceSpeed * spawnInterval);
 		for (float z = initialSpawnDistance; z < RoadGenerator.StreamingDistance;)
 		{
 			Spawn(z);
 			z += spacing / Density(LanesAt(playerController.transform.position.z + z));
+		}
+	}
+
+	private void CollectProfiles(IReadOnlyList<GameObject> models, List<(CarHeadlightCatalogEntry, Bounds)> profiles)
+	{
+		foreach (var model in models)
+		{
+			var entry = playerHeadlights.PerformanceFor(model);
+			if (entry != null && entry.maxSpeedKmh > 0f && CarHitbox.TryGetModelBounds(model.transform, out var bounds))
+				profiles.Add((entry, bounds));
 		}
 	}
 
@@ -126,10 +174,14 @@ public class TrafficSpawner : MonoBehaviour
 		for (int i = activeCars.Count - 1; i >= 0; i--)
 		{
 			var traffic = activeCars[i];
-			if (traffic == null || traffic.transform.position.z < removeZ || traffic.transform.position.z > removeAheadZ)
+			if (traffic == null || traffic.ShouldDespawn(removeZ, removeAheadZ))
 			{
 				if (traffic != null)
-					Destroy(traffic.gameObject);
+				{
+					foreach (var other in activeCars)
+						if (other != null) other.Forget(traffic);
+					traffic.Despawn();
+				}
 				activeCars.RemoveAt(i);
 			}
 		}
@@ -137,19 +189,16 @@ public class TrafficSpawner : MonoBehaviour
 
 	private void Spawn(float spawnDistance, int perDirection = int.MaxValue)
 	{
-		var models = trafficCatalog.Models;
-		var trucks = trafficCatalog.Trucks;
-		int index = Random.Range(0, models.Count + (Road != null ? trucks.Count : 0));
-		bool isTruck = index >= models.Count;
-		GameObject prefab = isTruck ? trucks[index - models.Count] : models[index];
-		if (prefab == null || !CarHitbox.TryGetModelBounds(prefab.transform, out Bounds modelBounds))
-			return;
-
-		if (playerController.VariableRoad != null)
+		if (Road != null)
 		{
-			SpawnOnVariableRoad(prefab, modelBounds, spawnDistance, perDirection, isTruck);
+			SpawnOnVariableRoad(spawnDistance, perDirection);
 			return;
 		}
+
+		var models = trafficCatalog.Models;
+		GameObject prefab = models[Random.Range(0, models.Count)];
+		if (prefab == null || !CarHitbox.TryGetModelBounds(prefab.transform, out Bounds modelBounds))
+			return;
 
 		float positionZ = playerController.transform.position.z + spawnDistance;
 		float speed = Random.Range(minSpeed, maxSpeed);
@@ -195,11 +244,29 @@ public class TrafficSpawner : MonoBehaviour
 		return 130f;
 	}
 
-	private void SpawnOnVariableRoad(GameObject prefab, Bounds modelBounds, float spawnDistance, int perDirection, bool isTruck)
+	private void SpawnOnVariableRoad(float spawnDistance, int perDirection)
 	{
-		var entry = playerHeadlights != null ? playerHeadlights.PerformanceFor(prefab) : null;
-		if (entry == null || entry.maxSpeedKmh <= 0f)
-			return;
+		// Длинному составу сложнее найти место. При отказе сохраняем класс до следующей попытки.
+		bool night = cycle != null && (cycle.TimeOfDay < 6f / 24f || cycle.TimeOfDay >= 22f / 24f);
+		if (pendingKind == VehicleKind.None || pendingNight != night)
+		{
+			pendingNight = night;
+			pendingKind = (night ? nightTraffic : dayTraffic).Pick(cars.Count > 0, trucks.Count > 0);
+		}
+		if (pendingKind == VehicleKind.None) return;
+
+		bool isTruck = pendingKind != VehicleKind.Car;
+		var profiles = isTruck ? trucks : cars;
+		var (entry, modelBounds) = profiles[Random.Range(0, profiles.Count)];
+		GameObject prefab = entry.model;
+		TruckPair pair = pendingKind switch
+		{
+			VehicleKind.Articulated => fleet.Pick(),
+			VehicleKind.SoloTractor => fleet.PickSolo(),
+			_ => null
+		};
+		if (pair != null) modelBounds = pair.Bounds;
+		Vector3 scale = pair == null ? prefab.transform.localScale : Vector3.one;
 
 		float z = playerController.transform.position.z + spawnDistance;
 		int lanes = LanesAt(z);
@@ -207,7 +274,7 @@ public class TrafficSpawner : MonoBehaviour
 		float baseKmh = isTruck ? SampleTruckKmh(Random.value) : SampleKmh(Random.value);
 		float kmh = Mathf.Min(entry.maxSpeedKmh, baseKmh + bonus);
 		float speed = kmh / 3.6f;
-		float width = modelBounds.size.x * Mathf.Abs(prefab.transform.localScale.x) + 0.25f;
+		float width = TrafficCar.RequiredWidth(modelBounds.size.x * Mathf.Abs(scale.x), pair != null);
 		int sign = Random.value < 0.5f ? -1 : 1;
 		bool keepLeft = !isTruck && Random.value < KeepLeftChance;
 
@@ -226,22 +293,29 @@ public class TrafficSpawner : MonoBehaviour
 			if (sign < 0 ? oncomingCount >= perDirection : forwardCount >= perDirection)
 				continue;
 			var rotation = Quaternion.Euler(0f, sign < 0 ? 180f : 0f, 0f);
-			var matrix = Matrix4x4.TRS(Vector3.zero, rotation, prefab.transform.localScale);
-			Vector2 bounds = TrafficCar.GetZOffsets(modelBounds, matrix) + Vector2.one * z;
+			var matrix = Matrix4x4.TRS(Vector3.zero, rotation, scale);
+			Vector2 offsets = TrafficCar.GetZOffsets(modelBounds, matrix);
+			Vector2 bounds = offsets + Vector2.one * z;
+			float front = sign > 0 ? bounds.y : bounds.x;
 			int chosen = 0;
 			float chosenX = 0f;
 			// Проверяем, что встречной машине хватит ширины внутренней полосы на всём пути.
 			if (sign < 0)
 			{
-				float travel = (spawnDistance - removeZ + 8f) * speed / (speed + playerController.MinimumForwardSpeed);
-				if (!Road.TryGetTrafficSpawn(z, -travel, -1, width, out _))
+				float travel = (spawnDistance - removeZ + Mathf.Max(8f, offsets.y)) * speed / (speed + playerController.MinimumForwardSpeed);
+				if (!Road.TryGetTrafficSpawn(z, -travel, -1, width, out _, offsets.x, offsets.y))
 					continue;
 			}
 			float lookAhead = TrafficCar.RequiredGap(speed, 0f) + speed;
 			for (int i = 0; i < lanes; i++)
 			{
 				int lane = sign * (keepLeft ? i + 1 : lanes - i);
-				if (!Road.TryGetTrafficSpawn(z, sign * lookAhead, lane, width, out float x))
+				if (!Road.TryGetTrafficSpawn(z, sign * lookAhead, lane, width, out float x, offsets.x, offsets.y))
+					continue;
+
+				var playerBounds = playerController.WorldZBounds;
+				if (bounds.x <= playerBounds.y && bounds.y >= playerBounds.x &&
+					playerController.OverlapsX(x - width * 0.5f, x + width * 0.5f))
 					continue;
 
 				bool safe = true;
@@ -254,7 +328,7 @@ public class TrafficSpawner : MonoBehaviour
 						safe = false;
 						if (!isTruck) break;
 					}
-					if (car.Occupies(lane) && car.WouldCatch(z, speed))
+					if (car.Occupies(lane) && car.WouldCatch(front, speed))
 						catchingUp = true;
 				}
 				// Грузовик занимает соседний ряд только для опережения или при сужении дороги.
@@ -269,7 +343,8 @@ public class TrafficSpawner : MonoBehaviour
 				if (keepLeft || !catchingUp) break;
 			}
 			if (chosen == 0) continue;
-			SpawnInLane(prefab, chosen, chosenX, z, rotation, null, speed, entry, baseKmh, keepLeft);
+			SpawnInLane(prefab, chosen, chosenX, z, rotation, null, speed, entry, baseKmh, keepLeft, pair);
+			pendingKind = VehicleKind.None;
 			return;
 		}
 	}
@@ -288,19 +363,24 @@ public class TrafficSpawner : MonoBehaviour
 	}
 
 	private void SpawnInLane(GameObject prefab, int lane, float x, float positionZ, Quaternion rotation,
-		TrafficCar previous, float speed, CarHeadlightCatalogEntry entry = null, float baseKmh = 0f, bool keepLeft = false)
+		TrafficCar previous, float speed, CarHeadlightCatalogEntry entry = null, float baseKmh = 0f, bool keepLeft = false, TruckPair pair = null)
 	{
 		Vector3 pos = new Vector3(x, 0f, positionZ);
-		GameObject go = Instantiate(prefab, pos, rotation);
-		var traffic = go.GetComponent<TrafficCar>();
-		if (traffic == null)
-			traffic = go.AddComponent<TrafficCar>();
+		TrafficCar traffic;
+		if (pair != null)
+			traffic = ArticulatedTruck.Acquire(pair, pos, rotation, playerHeadlights, prefab);
+		else
+		{
+			GameObject go = Instantiate(prefab, pos, rotation);
+			if (!go.TryGetComponent(out traffic))
+				traffic = go.AddComponent<TrafficCar>();
+			if (playerHeadlights != null)
+				playerHeadlights.CreateForTraffic(prefab, go);
+		}
 		traffic.laneIndex = lane;
 		traffic.speed = speed;
 		traffic.SetupMovement(playerController, Road, activeCars, entry, baseKmh, keepLeft);
 		traffic.SetBodyColor(new Color(Random.value, Random.value, Random.value, 1f));
-		if (playerHeadlights != null)
-			playerHeadlights.CreateForTraffic(prefab, go);
 		if (traffic.TravelsForward)
 		{
 			if (previous != null)

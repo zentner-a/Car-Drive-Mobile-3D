@@ -9,6 +9,8 @@ public sealed class TrafficCarCatalogSync : AssetPostprocessor, IPreprocessBuild
 {
 	private const string CarsFolder = "Assets/Content/Cars";
 	private const string TrucksFolder = "Assets/Content/trucks";
+	private const string TractorsFolder = "Assets/Content/BigTrucks/tractors";
+	private const string TrailersFolder = "Assets/Content/BigTrucks/trailers";
 	private const string CatalogPath = CarsFolder + "/TrafficCarCatalog.asset";
 
 	private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom, bool didDomainReload)
@@ -24,7 +26,9 @@ public sealed class TrafficCarCatalogSync : AssetPostprocessor, IPreprocessBuild
 
 	public void OnPreprocessBuild(BuildReport report) => RefreshCatalog();
 
-	private static bool IsModelPath(string path) => (path.StartsWith(CarsFolder + "/", StringComparison.Ordinal) || path.StartsWith(TrucksFolder + "/", StringComparison.Ordinal))
+	private static bool IsModelPath(string path) =>
+		(path.StartsWith(CarsFolder + "/", StringComparison.Ordinal) || path.StartsWith(TrucksFolder + "/", StringComparison.Ordinal)
+			|| path.StartsWith(TractorsFolder + "/", StringComparison.Ordinal) || path.StartsWith(TrailersFolder + "/", StringComparison.Ordinal))
 		&& path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
 
 	private static void RefreshCatalog()
@@ -35,17 +39,24 @@ public sealed class TrafficCarCatalogSync : AssetPostprocessor, IPreprocessBuild
 
 		var models = FindModels(CarsFolder);
 		var trucks = FindModels(TrucksFolder);
-		if (catalog.Models.SequenceEqual(models) && catalog.Trucks.SequenceEqual(trucks))
+		var tractors = FindModels(TractorsFolder);
+		var trailers = FindModels(TrailersFolder);
+		if (catalog.Models.SequenceEqual(models) && catalog.Trucks.SequenceEqual(trucks)
+			&& catalog.Tractors.SequenceEqual(tractors) && catalog.Trailers.SequenceEqual(trailers))
 			return;
 
 		var serializedCatalog = new SerializedObject(catalog);
 		SetModels(serializedCatalog.FindProperty("models"), models);
 		SetModels(serializedCatalog.FindProperty("trucks"), trucks);
+		SetModels(serializedCatalog.FindProperty("tractors"), tractors);
+		SetModels(serializedCatalog.FindProperty("trailers"), trailers);
 		serializedCatalog.ApplyModifiedPropertiesWithoutUndo();
 		AssetDatabase.SaveAssetIfDirty(catalog);
 	}
 
-	private static GameObject[] FindModels(string folder) => AssetDatabase.FindAssets("t:Model", new[] { folder })
+	private static GameObject[] FindModels(string folder) => !AssetDatabase.IsValidFolder(folder)
+		? Array.Empty<GameObject>()
+		: AssetDatabase.FindAssets("t:Model", new[] { folder })
 			.Select(AssetDatabase.GUIDToAssetPath)
 			.Where(IsModelPath)
 			.OrderBy(path => path, StringComparer.Ordinal)

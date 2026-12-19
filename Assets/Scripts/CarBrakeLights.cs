@@ -15,10 +15,16 @@ public sealed class CarBrakeLights : MonoBehaviour
 	private Bounds lensBounds;
 	private Color tailEmission;
 	private bool braking;
+	private bool isArticulatedPart;
 
 	private void Awake()
 	{
 		car = GetComponent<TrafficCar>();
+		if (car == null)
+		{
+			car = GetComponentInParent<TrafficCar>();
+			isArticulatedPart = car != null;
+		}
 		player = GetComponent<CarController>();
 		if (car == null && player == null)
 		{
@@ -40,6 +46,8 @@ public sealed class CarBrakeLights : MonoBehaviour
 				{
 					lamps = new Material(source);
 					tailEmission = source.GetColor(EmissionColor) * 0.2f;
+					if (isArticulatedPart && Mathf.Max(tailEmission.r, tailEmission.g, tailEmission.b) <= 0f)
+						tailEmission = new Color(0.4f, 0.02f, 0.005f);
 					lamps.EnableKeyword("_EMISSION");
 					ApplyBrightness();
 				}
@@ -126,10 +134,19 @@ public sealed class CarBrakeLights : MonoBehaviour
 	private void ApplyBrightness()
 	{
 		lamps.SetColor(EmissionColor, braking ? BrakeEmission : tailEmission);
-		if (braking && glow == null && lensBounds.size.x > 0f)
+		if (!isArticulatedPart && braking && glow == null && lensBounds.size.x > 0f)
 			CreateGlow(lensBounds);
 		if (glow != null)
 			glow.enabled = braking;
+	}
+
+	private void OnDisable()
+	{
+		if (isArticulatedPart && lamps != null)
+		{
+			braking = false;
+			ApplyBrightness();
+		}
 	}
 
 	private void OnDestroy()

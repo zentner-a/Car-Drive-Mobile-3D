@@ -193,12 +193,13 @@ public class RoadGenerator : MonoBehaviour
 	internal bool HitsShoulderObstacle(double rear, double front, float minX, float maxX) =>
 		shoulderObstacles != null && shoulderObstacles.Intersects(rear, front, minX, maxX);
 
-	internal bool TryGetTrafficSpawn(float worldZ, float travelDistance, int lane, float requiredWidth, out float x)
+	internal bool TryGetTrafficSpawn(float worldZ, float travelDistance, int lane, float requiredWidth, out float x,
+		float minZ = -5f, float maxZ = 5f)
 	{
 		double distance = DistanceAt(worldZ);
 		x = route.At(distance).Sample(distance).LaneX(lane);
-		return route.FitsTrafficLane(distance + Mathf.Min(0f, travelDistance) - 5f,
-			distance + Mathf.Max(0f, travelDistance) + 5f, lane, requiredWidth);
+		return route.FitsTrafficLane(distance + Mathf.Min(0f, travelDistance) + Mathf.Min(-5f, minZ),
+			distance + Mathf.Max(0f, travelDistance) + Mathf.Max(5f, maxZ), lane, requiredWidth);
 	}
 
 	private void DrawRoad(double distance)
