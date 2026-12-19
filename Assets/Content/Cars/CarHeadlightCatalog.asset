@@ -19,3 +19,5 @@ MonoBehaviour:
     headlightType: 1
   - model: {fileID: 919132149155446097, guid: d21523cfa69dd8c4e81f4fa3183eefa0, type: 3}
     headlightType: 2
+  - model: {fileID: 919132149155446097, guid: d3cec6d067e676d45b5bdb767f8271a7, type: 3}
+    headlightType: 1

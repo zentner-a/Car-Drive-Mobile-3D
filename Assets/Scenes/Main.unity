@@ -210,7 +210,8 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
   - {fileID: 919132149155446097, guid: df8ea999ca96e8f4bb19bb8e150c0b1e, type: 3}
   - {fileID: 919132149155446097, guid: d21523cfa69dd8c4e81f4fa3183eefa0, type: 3}
-  selectedModelIndex: 0
+  - {fileID: 919132149155446097, guid: d3cec6d067e676d45b5bdb767f8271a7, type: 3}
+  selectedModelIndex: 3
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -300,7 +301,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.16291844, y: 0, z: 0, w: 0.98663954}
+  m_LocalRotation: {x: 0.16291843, y: 0, z: 0, w: 0.98663956}
   m_LocalPosition: {x: 0, y: 11, z: -14.894824}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -796,8 +797,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2f48734a3496ead4a95963bfee7a47eb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RoadGenerator
-  roadSegmentPrefab: {fileID: 0}
   car: {fileID: 228328440}
+  roadSegmentPrefab: {fileID: 0}
   segmentLength: 19
   segmentsAhead: 4
   removeBehindDistance: 20
@@ -807,6 +808,11 @@ MonoBehaviour:
   maximumStraightLength: 650
   transitionLength: 100
   surfaceShader: {fileID: 4800000, guid: 8d2bb70cbf9db8d4da26e15b26e74248, type: 3}
+  fieldMaterial: {fileID: 0}
+  asphaltMaterial: {fileID: 0}
+  gravelMaterial: {fileID: 0}
+  markingsMaterial: {fileID: 0}
+  barrierMaterial: {fileID: 0}
   shoulderCarCatalog: {fileID: 11400000, guid: 5f463accba8948ca9e53179227051080, type: 2}
   environmentShader: {fileID: 4800000, guid: b0130e8ae1d64e93a063d10149486d4e, type: 3}
   dayNightCycle: {fileID: 500000104}
