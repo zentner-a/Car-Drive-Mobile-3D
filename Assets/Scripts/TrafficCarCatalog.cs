@@ -5,5 +5,8 @@ public sealed class TrafficCarCatalog : ScriptableObject
 {
 	[SerializeField] private GameObject[] models = System.Array.Empty<GameObject>();
 
+	[SerializeField] private GameObject[] trucks = System.Array.Empty<GameObject>();
+
 	public IReadOnlyList<GameObject> Models => models;
+	public IReadOnlyList<GameObject> Trucks => trucks;
 }

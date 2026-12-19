@@ -8,11 +8,12 @@ using UnityEngine;
 public sealed class TrafficCarCatalogSync : AssetPostprocessor, IPreprocessBuildWithReport
 {
 	private const string CarsFolder = "Assets/Content/Cars";
+	private const string TrucksFolder = "Assets/Content/trucks";
 	private const string CatalogPath = CarsFolder + "/TrafficCarCatalog.asset";
 
 	private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom, bool didDomainReload)
 	{
-		if (didDomainReload || imported.Any(IsCarPath) || deleted.Any(IsCarPath) || moved.Any(IsCarPath) || movedFrom.Any(IsCarPath))
+		if (didDomainReload || imported.Any(IsModelPath) || deleted.Any(IsModelPath) || moved.Any(IsModelPath) || movedFrom.Any(IsModelPath))
 		{
 			EditorApplication.delayCall -= RefreshCatalog;
 			EditorApplication.delayCall += RefreshCatalog;
@@ -23,7 +24,7 @@ public sealed class TrafficCarCatalogSync : AssetPostprocessor, IPreprocessBuild
 
 	public void OnPreprocessBuild(BuildReport report) => RefreshCatalog();
 
-	private static bool IsCarPath(string path) => path.StartsWith(CarsFolder + "/", StringComparison.Ordinal)
+	private static bool IsModelPath(string path) => (path.StartsWith(CarsFolder + "/", StringComparison.Ordinal) || path.StartsWith(TrucksFolder + "/", StringComparison.Ordinal))
 		&& path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
 
 	private static void RefreshCatalog()
@@ -32,22 +33,30 @@ public sealed class TrafficCarCatalogSync : AssetPostprocessor, IPreprocessBuild
 		if (catalog == null)
 			return;
 
-		var models = AssetDatabase.FindAssets("t:Model", new[] { CarsFolder })
+		var models = FindModels(CarsFolder);
+		var trucks = FindModels(TrucksFolder);
+		if (catalog.Models.SequenceEqual(models) && catalog.Trucks.SequenceEqual(trucks))
+			return;
+
+		var serializedCatalog = new SerializedObject(catalog);
+		SetModels(serializedCatalog.FindProperty("models"), models);
+		SetModels(serializedCatalog.FindProperty("trucks"), trucks);
+		serializedCatalog.ApplyModifiedPropertiesWithoutUndo();
+		AssetDatabase.SaveAssetIfDirty(catalog);
+	}
+
+	private static GameObject[] FindModels(string folder) => AssetDatabase.FindAssets("t:Model", new[] { folder })
 			.Select(AssetDatabase.GUIDToAssetPath)
-			.Where(IsCarPath)
+			.Where(IsModelPath)
 			.OrderBy(path => path, StringComparer.Ordinal)
 			.Select(AssetDatabase.LoadAssetAtPath<GameObject>)
 			.Where(model => model != null && model.GetComponentInChildren<MeshRenderer>() != null)
 			.ToArray();
-		if (catalog.Models.SequenceEqual(models))
-			return;
 
-		var serializedCatalog = new SerializedObject(catalog);
-		var entries = serializedCatalog.FindProperty("models");
+	private static void SetModels(SerializedProperty entries, GameObject[] models)
+	{
 		entries.arraySize = models.Length;
 		for (int i = 0; i < models.Length; i++)
 			entries.GetArrayElementAtIndex(i).objectReferenceValue = models[i];
-		serializedCatalog.ApplyModifiedPropertiesWithoutUndo();
-		AssetDatabase.SaveAssetIfDirty(catalog);
 	}
 }

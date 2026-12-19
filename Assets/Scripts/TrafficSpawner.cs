@@ -35,7 +35,8 @@ public class TrafficSpawner : MonoBehaviour
 	private float timer;
 	private CarController playerController;
 	private CarHeadlights playerHeadlights;
-	private bool CanSpawn => playerController != null && trafficCatalog != null && trafficCatalog.Models.Count > 0;
+	private bool CanSpawn => playerController != null && trafficCatalog != null && (trafficCatalog.Models.Count > 0 ||
+		(Road != null && trafficCatalog.Trucks.Count > 0));
 
 	private void Awake()
 	{
@@ -137,13 +138,16 @@ public class TrafficSpawner : MonoBehaviour
 	private void Spawn(float spawnDistance, int perDirection = int.MaxValue)
 	{
 		var models = trafficCatalog.Models;
-		GameObject prefab = models[Random.Range(0, models.Count)];
+		var trucks = trafficCatalog.Trucks;
+		int index = Random.Range(0, models.Count + (Road != null ? trucks.Count : 0));
+		bool isTruck = index >= models.Count;
+		GameObject prefab = isTruck ? trucks[index - models.Count] : models[index];
 		if (prefab == null || !CarHitbox.TryGetModelBounds(prefab.transform, out Bounds modelBounds))
 			return;
 
 		if (playerController.VariableRoad != null)
 		{
-			SpawnOnVariableRoad(prefab, modelBounds, spawnDistance, perDirection);
+			SpawnOnVariableRoad(prefab, modelBounds, spawnDistance, perDirection, isTruck);
 			return;
 		}
 
@@ -181,7 +185,17 @@ public class TrafficSpawner : MonoBehaviour
 		return Random.Range(130f, 200f);
 	}
 
-	private void SpawnOnVariableRoad(GameObject prefab, Bounds modelBounds, float spawnDistance, int perDirection)
+	private static float SampleTruckKmh(float roll)
+	{
+		if (roll < 0.005f) return Random.Range(40f, 45f);
+		if (roll < 0.155f) return Random.Range(55f, 65f);
+		if (roll < 0.655f) return Random.Range(75f, 85f);
+		if (roll < 0.905f) return Random.Range(85f, 95f);
+		if (roll < 0.999f) return Random.Range(100f, 110f);
+		return 130f;
+	}
+
+	private void SpawnOnVariableRoad(GameObject prefab, Bounds modelBounds, float spawnDistance, int perDirection, bool isTruck)
 	{
 		var entry = playerHeadlights != null ? playerHeadlights.PerformanceFor(prefab) : null;
 		if (entry == null || entry.maxSpeedKmh <= 0f)
@@ -190,12 +204,12 @@ public class TrafficSpawner : MonoBehaviour
 		float z = playerController.transform.position.z + spawnDistance;
 		int lanes = LanesAt(z);
 		float bonus = lanes > 1 ? 20f : 0f;
-		float baseKmh = SampleKmh(Random.value);
+		float baseKmh = isTruck ? SampleTruckKmh(Random.value) : SampleKmh(Random.value);
 		float kmh = Mathf.Min(entry.maxSpeedKmh, baseKmh + bonus);
 		float speed = kmh / 3.6f;
 		float width = modelBounds.size.x * Mathf.Abs(prefab.transform.localScale.x) + 0.25f;
 		int sign = Random.value < 0.5f ? -1 : 1;
-		bool keepLeft = Random.value < KeepLeftChance;
+		bool keepLeft = !isTruck && Random.value < KeepLeftChance;
 
 		int forwardCount = 0, oncomingCount = 0;
 		if (activeCars.Count >= perDirection)
@@ -238,11 +252,13 @@ public class TrafficSpawner : MonoBehaviour
 					if (!car.AllowsSpawn(lane, bounds, sign * speed))
 					{
 						safe = false;
-						break;
+						if (!isTruck) break;
 					}
 					if (car.Occupies(lane) && car.WouldCatch(z, speed))
 						catchingUp = true;
 				}
+				// Грузовик занимает соседний ряд только для опережения или при сужении дороги.
+				if (isTruck && !safe && !catchingUp) break;
 				if (!safe) continue;
 				// Если обгон невозможен, оставляем первую безопасную полосу.
 				if (chosen == 0 || !catchingUp)

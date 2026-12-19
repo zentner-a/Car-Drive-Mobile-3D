@@ -23,6 +23,7 @@ public class TrafficCar : MonoBehaviour
 	private float requiredWidth;
 	private float baseSpeed;
 	private float modelLimit;
+	private float emergencyBraking = float.PositiveInfinity;
 	private float decisionTimer;
 	private float returnDelay;
 	private bool keepLeft;
@@ -151,6 +152,8 @@ public class TrafficCar : MonoBehaviour
 		baseSpeed = baseKmh / 3.6f;
 		modelLimit = (entry?.maxSpeedKmh ?? 0f) / 3.6f;
 		acceleration = new CarAcceleration(entry, modelLimit, 2.2f);
+		if (entry != null)
+			emergencyBraking = CarController.BrakingFor(entry.brakeProfile);
 		requiredWidth = hitbox.size.x * Mathf.Abs(transform.lossyScale.x) + 0.25f;
 		currentSpeed = CruiseSpeed;
 		if (variableRoad != null)
@@ -192,7 +195,7 @@ public class TrafficCar : MonoBehaviour
 			float room = direction * (leader.RearZ - position.z - FrontOffset) - MinimumFollowingGap;
 			float closing = currentSpeed - leader.currentSpeed;
 			float required = closing * closing / (2f * Mathf.Max(room, 0.1f));
-			rate = Mathf.Max(rate, required);
+			rate = Mathf.Clamp(required, Braking, emergencyBraking);
 		}
 		float deltaTime = Time.fixedDeltaTime;
 		float nextSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, rate * deltaTime);

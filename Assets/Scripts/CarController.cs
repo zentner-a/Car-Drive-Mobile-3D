@@ -55,13 +55,18 @@ public class CarController : MonoBehaviour
 		if (entry.zeroToHundredSeconds > 0f && forwardSpeed > 0f)
 			acceleration = new CarAcceleration(entry, forwardSpeed, 7f);
 
-		float stoppingDistance = entry.brakeProfile switch
+		brakingDeceleration = BrakingFor(entry.brakeProfile);
+	}
+
+	internal static float BrakingFor(BrakeProfile profile)
+	{
+		float stoppingDistance = profile switch
 		{
 			BrakeProfile.Sport => 35f,
 			BrakeProfile.Ceramic => 30f,
 			_ => 56f
 		};
-		brakingDeceleration = HundredKmh * HundredKmh / (2f * stoppingDistance);
+		return HundredKmh * HundredKmh / (2f * stoppingDistance);
 	}
 
 	// Верхняя оценка пути при полном газе. Ускорение падает с ростом скорости.
