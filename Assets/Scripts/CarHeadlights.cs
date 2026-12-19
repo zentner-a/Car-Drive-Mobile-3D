@@ -124,7 +124,7 @@ public class CarHeadlights : MonoBehaviour
 
 		bool led = type == HeadlightType.LedProjector;
 		Color lightColor = led ? new Color(0.79f, 0.88f, 1f) : new Color(1f, 0.88f, 0.70f);
-		lensColor = lightColor * 1.8f;
+		lensColor = lightColor * (led ? 3.69f : 1.8f);
 		foreach (var lamp in headlights)
 		{
 			if (lamp == null)
@@ -142,7 +142,7 @@ public class CarHeadlights : MonoBehaviour
 			lamp.spotAngle = 90f;
 			lamp.innerSpotAngle = 60f;
 			lamp.range = led ? 40f : 32f;
-			lamp.intensity = led ? 380f : 520f;
+			lamp.intensity = led ? 780f : 520f;
 		}
 
 		foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
