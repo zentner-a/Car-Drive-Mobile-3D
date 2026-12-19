@@ -108,7 +108,6 @@ internal readonly struct RoadLayout
 		Mathf.Abs(From.LanesPerSide - To.LanesPerSide) == 1 &&
 		(Narrows ? To.HasShoulder && !From.HasShoulder : From.HasShoulder && !To.HasShoulder);
 	public float ClosingOffset => Narrows ? Length * ClosingProgress : -1f;
-	public float ClosingBarrierOffset => Narrows && !To.HasShoulder ? ClosingOffset : -1f;
 	public float MedianEntryOffset => !From.Divided && To.Divided ? Length * MedianEntryProgress : -1f;
 	public float MedianExitOffset => From.Divided && !To.Divided ? Length * MedianExitProgress : -1f;
 

@@ -58,8 +58,6 @@ internal static class RoadSectionMesh
 		if ((layout.From.Divided || layout.To.Divided) && medianStart < medianEnd)
 			AddBeam(vertices, uvs, triangles[BarrierSubmesh], 0f, RoadLayout.MedianBarrierHalfWidth * 2f,
 				BarrierHeightOffset, BarrierHeight, medianStart - offset, medianEnd - offset, medianStart, medianEnd);
-		if (layout.ClosingBarrierOffset >= offset && layout.ClosingBarrierOffset < offset + length)
-			AddClosingBarriers(vertices, uvs, triangles[BarrierSubmesh], layout, offset, length);
 		if (layout.Narrows && !layout.SwapsOuterLaneAndShoulder)
 			AddNarrowingMarkings(vertices, uvs, triangles[MarkingSubmesh], layout, offset, length);
 
@@ -231,22 +229,6 @@ internal static class RoadSectionMesh
 			new Vector3(endX - halfWidth, MarkingHeight, z1),
 			new Vector3(endX + halfWidth, MarkingHeight, z1),
 			new Vector3(startX + halfWidth, MarkingHeight, z0), globalZ0, globalZ1);
-	}
-
-	private static void AddClosingBarriers(List<Vector3> vertices, List<Vector2> uvs, List<int> triangles,
-		RoadLayout layout, float offset, float length)
-	{
-		float z = Mathf.Clamp(layout.ClosingBarrierOffset - offset, 0f, length);
-		RoadCrossSection section = layout.Sample(layout.ClosingBarrierOffset);
-		float closingLaneEdge = section.MedianHalfWidth + layout.To.LanesPerSide * RoadLayout.LaneWidth;
-		float roadEdge = section.DrivingHalfWidth + section.AsphaltShoulderWidth + section.GravelWidth;
-		float extent = Mathf.Max(closingLaneEdge, roadEdge);
-		if (extent <= closingLaneEdge)
-			extent = section.DrivingHalfWidth;
-		AddBeam(vertices, uvs, triangles, -(closingLaneEdge + extent) * 0.5f, extent - closingLaneEdge,
-			BarrierHeightOffset, BarrierHeight, z - 0.08f, z + 0.08f, layout.ClosingBarrierOffset - 0.08f, layout.ClosingBarrierOffset + 0.08f);
-		AddBeam(vertices, uvs, triangles, (closingLaneEdge + extent) * 0.5f, extent - closingLaneEdge,
-			BarrierHeightOffset, BarrierHeight, z - 0.08f, z + 0.08f, layout.ClosingBarrierOffset - 0.08f, layout.ClosingBarrierOffset + 0.08f);
 	}
 
 	private static void AddBeam(List<Vector3> vertices, List<Vector2> uvs, List<int> triangles,

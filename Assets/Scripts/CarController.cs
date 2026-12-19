@@ -12,6 +12,7 @@ public class CarController : MonoBehaviour
 	[SerializeField] private int laneCount = 3;
 	[SerializeField] private float laneWidth = 3.5f;
 	[SerializeField] [Min(1f), InspectorName("Скорость на грунтовой обочине (км/ч)")] private float shoulderSpeedKmh = 55f;
+	[SerializeField] [Min(1f), InspectorName("Скорость на закрывшейся полосе (км/ч)")] private float closedLaneSpeedKmh = 35f;
 
 	[Header("Visual")]
 	[SerializeField] [Tooltip("Смещение визуала машины относительно центра полосы, если pivot модели в FBX не по центру.")] private float visualCenterOffset = 0f;
@@ -43,6 +44,7 @@ public class CarController : MonoBehaviour
 		return center + halfCarWidth >= min && center - halfCarWidth <= max;
 	}
 	internal float MinimumForwardSpeed => Mathf.Min(forwardSpeed, shoulderSpeedKmh / 3.6f);
+	internal float ClosedLaneSpeed => Mathf.Min(forwardSpeed, closedLaneSpeedKmh / 3.6f);
 	internal bool IsBraking => isActiveAndEnabled && !isCrashed && subscribedInput != null && subscribedInput.IsBraking;
 
 	private SwipeInput subscribedInput;
@@ -238,23 +240,28 @@ public class CarController : MonoBehaviour
 			previousFront < frontRun.Start + closing && front >= frontRun.Start + closing)
 		{
 			float retainedEdge = frontSlice.MedianHalfWidth + frontRun.Layout.To.LanesPerSide * RoadLayout.LaneWidth;
-			if (Mathf.Abs(center) + halfCarWidth > retainedEdge && frontRun.Layout.ClosingBarrierOffset >= 0f)
-			{
-				Crash();
-				return false;
-			}
-
-			if (Mathf.Abs(center) > retainedEdge)
+			if (Mathf.Abs(center) > retainedEdge && frontRun.Layout.To.HasShoulder)
 				roadSlot = center > 0f ? RoadLayout.Shoulder : -RoadLayout.Shoulder;
-			else if (!frontSlice.FitsLane(roadSlot, halfCarWidth * 2f))
+			else if (Mathf.Abs(center) <= retainedEdge && !frontSlice.FitsLane(roadSlot, halfCarWidth * 2f))
 				roadSlot = FindRoadSlot(frontSlice, center, 0, false, median);
+			// Без обочины машина остаётся на закрывшейся полосе: она проезжая, но со штрафом
+			// скорости (см. onClosedLane ниже). Вернуться на неё с валидной полосы нельзя —
+			// FindRoadSlot её не предложит, т.к. она не проходит FitsPlayerSlot.
 		}
 
 		RoadRun run = VariableRoad.RunAt(distance);
 		bool beforeClosing = run.Layout.Narrows && distance < run.Start + run.Layout.ClosingOffset;
 		roadSlot = slice.ResolvePlayerSlot(roadSlot);
+		// Машину застало сужение без обочины: едем по закрывшейся полосе, пока под ней есть асфальт.
+		bool onClosedLane = false;
+		if (run.Layout.Narrows && !run.Layout.To.HasShoulder && !beforeClosing)
+		{
+			float retained = slice.MedianHalfWidth + run.Layout.To.LanesPerSide * RoadLayout.LaneWidth;
+			onClosedLane = Mathf.Abs(center) > retained &&
+				Mathf.Abs(center) + halfCarWidth <= slice.DrivingHalfWidth + 0.001f;
+		}
 		// A swipe started before the divider may still target the opposite side.
-		if ((median && roadSlot * center < 0f) || (!beforeClosing && !slice.FitsPlayerSlot(roadSlot, halfCarWidth * 2f)))
+		if ((median && roadSlot * center < 0f) || (!beforeClosing && !onClosedLane && !slice.FitsPlayerSlot(roadSlot, halfCarWidth * 2f)))
 			roadSlot = FindRoadSlot(slice, center, 0, true, median);
 
 		targetX = slice.PlayerSlotX(roadSlot) - hitboxCenterX;
@@ -267,6 +274,8 @@ public class CarController : MonoBehaviour
 		}
 		if (slice.IsGravel(nextCenter))
 			targetSpeed = MinimumForwardSpeed;
+		if (onClosedLane)
+			targetSpeed = Mathf.Min(targetSpeed, ClosedLaneSpeed);
 		return true;
 	}
 
