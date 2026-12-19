@@ -245,11 +245,6 @@ internal sealed class RoadRoute
 			if (!run.Sample(Math.Max(min, run.Start)).FitsLane(lane, width) ||
 				!run.Sample(Math.Min(max, run.End)).FitsLane(lane, width))
 				return false;
-
-			// Traffic cannot pass through the gate across the former oncoming entrance.
-			double gate = run.Start + run.Layout.MedianEntryOffset;
-			if (lane < 0 && run.Layout.MedianEntryOffset >= 0f && min <= gate + 1d && max >= gate - 1d)
-				return false;
 		}
 		return true;
 	}

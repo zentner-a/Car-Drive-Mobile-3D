@@ -60,8 +60,6 @@ internal static class RoadSectionMesh
 				BarrierHeightOffset, BarrierHeight, medianStart - offset, medianEnd - offset, medianStart, medianEnd);
 		if (layout.ClosingBarrierOffset >= offset && layout.ClosingBarrierOffset < offset + length)
 			AddClosingBarriers(vertices, uvs, triangles[BarrierSubmesh], layout, offset, length);
-		if (layout.MedianEntryOffset >= offset && layout.MedianEntryOffset < offset + length)
-			AddMedianEntryBarrier(vertices, uvs, triangles[BarrierSubmesh], layout, offset, length);
 		if (layout.Narrows && !layout.SwapsOuterLaneAndShoulder)
 			AddNarrowingMarkings(vertices, uvs, triangles[MarkingSubmesh], layout, offset, length);
 
@@ -249,21 +247,6 @@ internal static class RoadSectionMesh
 			BarrierHeightOffset, BarrierHeight, z - 0.08f, z + 0.08f, layout.ClosingBarrierOffset - 0.08f, layout.ClosingBarrierOffset + 0.08f);
 		AddBeam(vertices, uvs, triangles, (closingLaneEdge + extent) * 0.5f, extent - closingLaneEdge,
 			BarrierHeightOffset, BarrierHeight, z - 0.08f, z + 0.08f, layout.ClosingBarrierOffset - 0.08f, layout.ClosingBarrierOffset + 0.08f);
-	}
-
-	private static void AddMedianEntryBarrier(List<Vector3> vertices, List<Vector2> uvs, List<int> triangles,
-		RoadLayout layout, float offset, float length)
-	{
-		float z = Mathf.Clamp(layout.MedianEntryOffset - offset, 0f, length);
-		RoadCrossSection section = layout.Sample(layout.MedianEntryOffset);
-		float medianEdge = RoadLayout.MedianBarrierHalfWidth;
-		float outerEdge = section.OuterEdge;
-		if (outerEdge <= medianEdge)
-			return;
-
-		AddBeam(vertices, uvs, triangles, -(medianEdge + outerEdge) * 0.5f, outerEdge - medianEdge,
-			BarrierHeightOffset, BarrierHeight, z - 0.08f, z + 0.08f,
-			layout.MedianEntryOffset - 0.08f, layout.MedianEntryOffset + 0.08f);
 	}
 
 	private static void AddBeam(List<Vector3> vertices, List<Vector2> uvs, List<int> triangles,

@@ -221,7 +221,8 @@ public class CarController : MonoBehaviour
 		float center = rootX + hitboxCenterX;
 		float closing = frontRun.Layout.ClosingOffset;
 
-		if (center - halfCarWidth < RoadLayout.MedianBarrierHalfWidth && IsMedianAlongCar(frontSlice))
+		bool median = IsMedianAlongCar(frontSlice);
+		if (median && Mathf.Abs(center) - halfCarWidth < RoadLayout.MedianBarrierHalfWidth)
 		{
 			Crash();
 			return false;
@@ -240,14 +241,15 @@ public class CarController : MonoBehaviour
 			if (Mathf.Abs(center) > retainedEdge)
 				roadSlot = center > 0f ? RoadLayout.Shoulder : -RoadLayout.Shoulder;
 			else if (!frontSlice.FitsLane(roadSlot, halfCarWidth * 2f))
-				roadSlot = FindRoadSlot(frontSlice, center, 0, false);
+				roadSlot = FindRoadSlot(frontSlice, center, 0, false, median);
 		}
 
 		RoadRun run = VariableRoad.RunAt(distance);
 		bool beforeClosing = run.Layout.Narrows && distance < run.Start + run.Layout.ClosingOffset;
 		roadSlot = slice.ResolvePlayerSlot(roadSlot);
-		if (!beforeClosing && !slice.FitsPlayerSlot(roadSlot, halfCarWidth * 2f))
-			roadSlot = FindRoadSlot(slice, center, 0, true);
+		// A swipe started before the divider may still target the opposite side.
+		if ((median && roadSlot * center < 0f) || (!beforeClosing && !slice.FitsPlayerSlot(roadSlot, halfCarWidth * 2f)))
+			roadSlot = FindRoadSlot(slice, center, 0, true, median);
 
 		targetX = slice.PlayerSlotX(roadSlot) - hitboxCenterX;
 		float nextCenter = Mathf.MoveTowards(center, targetX + hitboxCenterX, laneChangeSpeed * Time.fixedDeltaTime);
@@ -268,13 +270,13 @@ public class CarController : MonoBehaviour
 		return front.HasMedianBarrier || VariableRoad.RunAt(rearDistance).Sample(rearDistance).HasMedianBarrier;
 	}
 
-	private int FindRoadSlot(RoadCrossSection slice, float x, int direction, bool includeShoulder, bool blockOncoming = false)
+	private int FindRoadSlot(RoadCrossSection slice, float x, int direction, bool includeShoulder, bool median)
 	{
 		float bestDistance = float.PositiveInfinity;
-		int bestSlot = direction == 0 ? 1 : roadSlot;
+		int bestSlot = direction == 0 ? (x < 0f ? -1 : 1) : roadSlot;
 		for (int slot = -RoadLayout.Shoulder; slot <= RoadLayout.Shoulder; slot++)
 		{
-			if (slot == 0 || (slot < 0 && (slice.HasMedianBarrier || blockOncoming)) ||
+			if (slot == 0 || (median && slot * x < 0f) ||
 				(!includeShoulder && Mathf.Abs(slot) == RoadLayout.Shoulder) ||
 				!slice.FitsPlayerSlot(slot, halfCarWidth * 2f))
 				continue;
@@ -305,10 +307,6 @@ public class CarController : MonoBehaviour
 	private void OnTriggerEnter(Collider other)
 	{
 		if (!other.TryGetComponent<TrafficCar>(out var traffic))
-			return;
-
-		double distance = VariableRoad != null ? VariableRoad.PlayerDistance : 0d;
-		if (!traffic.TravelsForward && VariableRoad != null && VariableRoad.RunAt(distance).Sample(distance).HasMedianBarrier)
 			return;
 
 		traffic.StartCrashEffect();

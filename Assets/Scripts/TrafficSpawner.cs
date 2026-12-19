@@ -230,7 +230,7 @@ public class TrafficSpawner : MonoBehaviour
 			Vector2 bounds = TrafficCar.GetZOffsets(modelBounds, matrix) + Vector2.one * z;
 			int chosen = 0;
 			float chosenX = 0f;
-			// На въезде на разделённую трассу встречное направление перекрыто.
+			// Проверяем, что встречной машине хватит ширины внутренней полосы на всём пути.
 			if (sign < 0)
 			{
 				float travel = (spawnDistance - removeZ + 8f) * speed / (speed + playerController.MinimumForwardSpeed);

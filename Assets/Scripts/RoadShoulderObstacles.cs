@@ -77,7 +77,7 @@ internal sealed class RoadShoulderObstacles : IDisposable
 		float minOffset = Mathf.Min(-halfLength, signOffset - 0.2f);
 		float maxOffset = Mathf.Max(halfLength, signOffset + 0.2f);
 		if (minOffset < -tileLength * 0.5f || maxOffset > tileLength * 0.5f ||
-			CrossesBarrier(run, side, distance + minOffset, distance + maxOffset))
+			CrossesBarrier(run, distance + minOffset, distance + maxOffset))
 			return;
 
 		float inner = 0f;
@@ -117,12 +117,10 @@ internal sealed class RoadShoulderObstacles : IDisposable
 		});
 	}
 
-	private static bool CrossesBarrier(RoadRun run, int side, double start, double end)
+	private static bool CrossesBarrier(RoadRun run, double start, double end)
 	{
 		float closing = run.Layout.ClosingBarrierOffset;
-		float entry = run.Layout.MedianEntryOffset;
-		return (closing >= 0f && start <= run.Start + closing + 1f && end >= run.Start + closing - 1f) ||
-			(side < 0 && entry >= 0f && start <= run.Start + entry + 1f && end >= run.Start + entry - 1f);
+		return closing >= 0f && start <= run.Start + closing + 1f && end >= run.Start + closing - 1f;
 	}
 
 	private void Roadblock(Transform parent)
