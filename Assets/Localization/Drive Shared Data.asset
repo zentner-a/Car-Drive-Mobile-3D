@@ -1,0 +1,464 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: Drive Shared Data
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: Drive
+  m_TableCollectionNameGuidString: e26d146fee0247548972fbce95c7d3a6
+  m_Entries:
+  - m_Id: 1416617984
+    m_Key: brand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1462755328
+    m_Key: garage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949632
+    m_Key: shop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949633
+    m_Key: tune
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949634
+    m_Key: settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949635
+    m_Key: race
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949636
+    m_Key: record
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949637
+    m_Key: metres
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949638
+    m_Key: kmh
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949639
+    m_Key: seconds
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949640
+    m_Key: cash
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949641
+    m_Key: rank.0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949642
+    m_Key: rank.1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949643
+    m_Key: rank.2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949644
+    m_Key: rank.3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949645
+    m_Key: rank.4
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949646
+    m_Key: rank.5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949647
+    m_Key: rank.6
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949648
+    m_Key: myCars
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949649
+    m_Key: allOwned
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949650
+    m_Key: select
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949651
+    m_Key: selected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949652
+    m_Key: list
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949653
+    m_Key: inGarage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949654
+    m_Key: goHome
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949655
+    m_Key: cost
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949656
+    m_Key: short
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949657
+    m_Key: buy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949658
+    m_Key: confirm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949659
+    m_Key: cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949660
+    m_Key: max
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949661
+    m_Key: sprint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949662
+    m_Key: optics
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949663
+    m_Key: lights.0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949664
+    m_Key: lights.1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949665
+    m_Key: lights.2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949666
+    m_Key: car.default
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949667
+    m_Key: paint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949668
+    m_Key: brakes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949669
+    m_Key: engine
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949670
+    m_Key: installed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949671
+    m_Key: fit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949672
+    m_Key: fitPaid
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949673
+    m_Key: equipped
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949674
+    m_Key: soon
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949675
+    m_Key: swap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949676
+    m_Key: turbo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949677
+    m_Key: chip
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949678
+    m_Key: stock
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949679
+    m_Key: paint.1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949680
+    m_Key: paint.2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949681
+    m_Key: paint.3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949682
+    m_Key: paint.4
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949683
+    m_Key: paint.5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949684
+    m_Key: paint.6
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949685
+    m_Key: brakes.0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949686
+    m_Key: brakes.1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949687
+    m_Key: brakes.2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949688
+    m_Key: stop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949689
+    m_Key: beam
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949690
+    m_Key: lockedEngine
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949691
+    m_Key: change
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949692
+    m_Key: audio
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949693
+    m_Key: master
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949694
+    m_Key: clicks
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949695
+    m_Key: silent
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949696
+    m_Key: unmute
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949697
+    m_Key: language
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949698
+    m_Key: done
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949699
+    m_Key: hud.kmh
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949700
+    m_Key: hud.metres
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949701
+    m_Key: hud.score
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949702
+    m_Key: hint.lane
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949703
+    m_Key: hint.brake
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949704
+    m_Key: pause
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949705
+    m_Key: controls
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949706
+    m_Key: resume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949707
+    m_Key: finish
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949708
+    m_Key: report
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949709
+    m_Key: crash
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949710
+    m_Key: finished
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949711
+    m_Key: distance
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949712
+    m_Key: reward
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949713
+    m_Key: rate
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949714
+    m_Key: retry
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949715
+    m_Key: car.zhiguli
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949716
+    m_Key: desc.zhiguli
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949717
+    m_Key: car.priora
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949718
+    m_Key: desc.priora
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949719
+    m_Key: car.cheturka
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949720
+    m_Key: desc.cheturka
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949721
+    m_Key: car.e34
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949722
+    m_Key: desc.e34
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949723
+    m_Key: car.kaban
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949724
+    m_Key: desc.kaban
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949725
+    m_Key: car.w212
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949726
+    m_Key: desc.w212
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949727
+    m_Key: car.mustang
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949728
+    m_Key: desc.mustang
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949729
+    m_Key: car.m5_f90
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949730
+    m_Key: desc.m5_f90
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949731
+    m_Key: car.urus
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949732
+    m_Key: desc.urus
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949733
+    m_Key: priceAsk
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949734
+    m_Key: newCar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949735
+    m_Key: browse
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949736
+    m_Key: earn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949737
+    m_Key: tuneModel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949738
+    m_Key: noParts
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 8075487983452028952
+  references:
+    version: 2
+    RefIds:
+    - rid: 8075487983452028952
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1798241511701

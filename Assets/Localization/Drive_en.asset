@@ -1,0 +1,461 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: Drive_en
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: e26d146fee0247548972fbce95c7d3a6, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 1416617984
+    m_Localized: ON THE MOVE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1462755328
+    m_Localized: Garage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949632
+    m_Localized: Dealership
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949633
+    m_Localized: Tuning
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949634
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949635
+    m_Localized: DRIVE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949636
+    m_Localized: BEST RUN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949637
+    m_Localized: '{0} m'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949638
+    m_Localized: '{0} km/h'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949639
+    m_Localized: '{0} s'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949640
+    m_Localized: Balance   {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949641
+    m_Localized: Borrowed Dad's Keys
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949642
+    m_Localized: Just Passed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949643
+    m_Localized: Driveway Hero
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949644
+    m_Localized: Night Owl
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949645
+    m_Localized: Local Legend
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949646
+    m_Localized: Professor of Horsepower
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949647
+    m_Localized: Pro Driver
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949648
+    m_Localized: My cars
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949649
+    m_Localized: You own every car
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949650
+    m_Localized: SELECT
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949651
+    m_Localized: SELECTED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949652
+    m_Localized: List
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949653
+    m_Localized: To garage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949654
+    m_Localized: Home
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949655
+    m_Localized: "Price \xB7 {0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949656
+    m_Localized: Need {0} more
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949657
+    m_Localized: BUY FOR {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949658
+    m_Localized: CONFIRM
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949659
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949660
+    m_Localized: Top speed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949661
+    m_Localized: "0\u2013100 km/h"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949662
+    m_Localized: Lights
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949663
+    m_Localized: None
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949664
+    m_Localized: Halogen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949665
+    m_Localized: Bi-LED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949666
+    m_Localized: "0\u2013100 in {0}. Ready to roll."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949667
+    m_Localized: Paint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949668
+    m_Localized: Brakes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949669
+    m_Localized: Engine
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949670
+    m_Localized: Equipped
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949671
+    m_Localized: EQUIP
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949672
+    m_Localized: FIT FOR {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949673
+    m_Localized: EQUIPPED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949674
+    m_Localized: Coming soon
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949675
+    m_Localized: Swap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949676
+    m_Localized: Turbo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949677
+    m_Localized: Remap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949678
+    m_Localized: Factory
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949679
+    m_Localized: White
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949680
+    m_Localized: Yellow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949681
+    m_Localized: Red
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949682
+    m_Localized: Blue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949683
+    m_Localized: Green
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949684
+    m_Localized: Graphite
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949685
+    m_Localized: Stock
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949686
+    m_Localized: Sport
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949687
+    m_Localized: Ceramic
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949688
+    m_Localized: "Stopping distance at 100 km/h \xB7 {0} m"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949689
+    m_Localized: "Beam range \xB7 {0} m"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949690
+    m_Localized: Remaps, turbo kits and swaps are coming
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949691
+    m_Localized: Factory finish is always available
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949692
+    m_Localized: Sound
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949693
+    m_Localized: Master volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949694
+    m_Localized: Menu sounds
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949695
+    m_Localized: Mute all
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949696
+    m_Localized: Unmute
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949697
+    m_Localized: Language
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949698
+    m_Localized: DONE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949699
+    m_Localized: KM/H
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949700
+    m_Localized: METRES
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949701
+    m_Localized: SCORE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949702
+    m_Localized: Swipe to change lanes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949703
+    m_Localized: Hold to brake
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949704
+    m_Localized: Paused
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949705
+    m_Localized: 'Swipe left or right to change lanes.
+
+      Hold your finger down to brake.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949706
+    m_Localized: RESUME
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949707
+    m_Localized: End run
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949708
+    m_Localized: RUN REPORT
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949709
+    m_Localized: Crash
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949710
+    m_Localized: Finished
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949711
+    m_Localized: DISTANCE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949712
+    m_Localized: Reward
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949713
+    m_Localized: 5 coins per 100 m
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949714
+    m_Localized: GO AGAIN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949715
+    m_Localized: Lada Classic
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949716
+    m_Localized: Grandad wants it back before dark.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949717
+    m_Localized: Priora
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949718
+    m_Localized: Stock on paper. A regular at the meets.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949719
+    m_Localized: Samara 14
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949720
+    m_Localized: Short hatch. Long way home.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949721
+    m_Localized: BMW E34
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949722
+    m_Localized: Four round lights. You know the rest.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949723
+    m_Localized: Mercedes W140
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949724
+    m_Localized: Five metres of executive privilege.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949725
+    m_Localized: Mercedes W212
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949726
+    m_Localized: Business suit. Midnight shift.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949727
+    m_Localized: Mustang
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949728
+    m_Localized: Long bonnet. Longer weekends.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949729
+    m_Localized: BMW M5 F90
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949730
+    m_Localized: Four doors and a very short school run.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949731
+    m_Localized: Urus
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949732
+    m_Localized: High seat. Low flying.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949733
+    m_Localized: Spend {0} coins?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949734
+    m_Localized: New arrival
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949735
+    m_Localized: Car list
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949736
+    m_Localized: Earn 5 coins per 100 m
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949737
+    m_Localized: '{0}   /   Tuning'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1466949738
+    m_Localized: No options available
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []
