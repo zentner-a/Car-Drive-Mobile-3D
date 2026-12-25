@@ -16,4 +16,10 @@ public sealed class GarageCar
 public sealed class GarageCatalog : ScriptableObject
 {
 	public GarageCar[] Cars = Array.Empty<GarageCar>();
+	public Color[] Paints = Array.Empty<Color>();
+	[Min(0)] public int PaintPrice = 30;
+	[Min(0)] public int LedPrice = 120;
+	[Min(0)] public int TintPrice = 20;
+	[Min(0)] public int SportBrakesPrice = 160;
+	[Min(0)] public int CeramicBrakesPrice = 300;
 }

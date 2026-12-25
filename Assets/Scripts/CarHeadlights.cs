@@ -22,6 +22,7 @@ public class CarHeadlights : MonoBehaviour
 	private readonly Dictionary<Material, Material> lenses = new Dictionary<Material, Material>();
 	private Color lensColor;
 	private bool isOn;
+	private CarSetup? playerProfile;
 
 	internal float NightAngleThreshold => nightAngleThreshold;
 
@@ -48,7 +49,7 @@ public class CarHeadlights : MonoBehaviour
 		// Если солнце не назначено в инспекторе, ищем направленный свет на сцене
 		if (sunLight == null)
 		{
-			var lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+			var lights = FindObjectsByType<Light>();
 			foreach (var l in lights)
 			{
 				if (l.type == LightType.Directional)
@@ -59,7 +60,9 @@ public class CarHeadlights : MonoBehaviour
 			}
 		}
 
-		if (catalog != null)
+		if (playerProfile.HasValue)
+			ApplyProfile(playerProfile.Value.Lights, playerProfile.Value.Tint);
+		else if (catalog != null)
 			ApplyProfile(catalog.GetHeadlightType(model));
 		UpdateLighting(force: true);
 	}
@@ -68,9 +71,10 @@ public class CarHeadlights : MonoBehaviour
 	/// Связывает фары с исходной моделью-источником (ассетом префаба),
 	/// чтобы каталог мог подобрать тип оптики. Вызывает PlayerCarLoader.
 	/// </summary>
-	internal void BindModel(GameObject sourceModel)
+	internal void BindModel(GameObject sourceModel, CarSetup? profile)
 	{
 		model = sourceModel;
+		playerProfile = profile;
 	}
 
 	internal void CreateForTraffic(GameObject trafficModel, GameObject instance)
@@ -119,13 +123,23 @@ public class CarHeadlights : MonoBehaviour
 		return null;
 	}
 
-	private void ApplyProfile(HeadlightType type)
+	internal static int RangeFor(HeadlightType type) => type == HeadlightType.LedProjector ? 40 : 32;
+
+	internal static Color BeamColor(HeadlightType type, BeamTint tint) => tint switch
+	{
+		BeamTint.Amber => new Color(1f, .73f, .38f),
+		BeamTint.White => Color.white,
+		BeamTint.Ice => new Color(.58f, .79f, 1f),
+		_ => type == HeadlightType.LedProjector ? new Color(.79f, .88f, 1f) : new Color(1f, .88f, .70f)
+	};
+
+	private void ApplyProfile(HeadlightType type, BeamTint tint = BeamTint.Factory)
 	{
 		if (type == HeadlightType.None)
 			return;
 
 		bool led = type == HeadlightType.LedProjector;
-		Color lightColor = led ? new Color(0.79f, 0.88f, 1f) : new Color(1f, 0.88f, 0.70f);
+		Color lightColor = BeamColor(type, tint);
 		lensColor = lightColor * (led ? 3.69f : 1.8f);
 		foreach (var lamp in headlights)
 		{
@@ -143,7 +157,7 @@ public class CarHeadlights : MonoBehaviour
 			lamp.cookie = led ? projectorCookie : reflectorCookie;
 			lamp.spotAngle = 90f;
 			lamp.innerSpotAngle = 60f;
-			lamp.range = led ? 40f : 32f;
+			lamp.range = RangeFor(type);
 			lamp.intensity = led ? 780f : 520f;
 		}
 

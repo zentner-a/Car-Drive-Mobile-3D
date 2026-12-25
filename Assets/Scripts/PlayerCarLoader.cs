@@ -1,9 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Подгружает визуальную модель машины игрока. Модель выбирается индексом
-/// из списка <see cref="models"/>: по умолчанию из инспектора, а при наличии
-/// ключа PlayerPrefs "PlayerCarIndex" — из него (задел под выбор машины в меню).
+/// В основной сцене загружает модель и комплектацию из гаража.
+/// Сцены без меню по-прежнему используют список моделей и PlayerCarIndex.
 /// Выполняется раньше CarController и CarHeadlights, чтобы они видели модель.
 /// </summary>
 [DefaultExecutionOrder(-100)]
@@ -17,20 +16,37 @@ public class PlayerCarLoader : MonoBehaviour
 	[SerializeField] [Tooltip("Модель по умолчанию. Игнорируется, если в PlayerPrefs записан PlayerCarIndex.")]
 	private int selectedModelIndex = 0;
 	[SerializeField] private CarHeadlightCatalog catalog;
+	private GarageCar preparedCar;
+	private CarSetup preparedSetup;
+	private GarageCatalog garage;
 
-	internal int IndexOf(GameObject model) => System.Array.IndexOf(models, model);
+	internal void Prepare(GarageCar car, CarSetup setup, GarageCatalog garage)
+	{
+		preparedCar = car;
+		preparedSetup = setup;
+		this.garage = garage;
+	}
 
 	private void Awake()
 	{
-		if (models == null || models.Length == 0)
+		if ((models == null || models.Length == 0) && preparedCar == null)
 		{
 			Debug.LogError("PlayerCarLoader: не задан ни один префаб модели игрока.", this);
 			return;
 		}
 
-		int index = PlayerPrefs.GetInt(SelectedCarPrefsKey, selectedModelIndex);
-		index = Mathf.Clamp(index, 0, models.Length - 1);
-		GameObject prefab = models[index];
+		int index = 0;
+		GameObject prefab;
+		if (preparedCar != null)
+		{
+			prefab = preparedCar.Model;
+		}
+		else
+		{
+			index = PlayerPrefs.GetInt(SelectedCarPrefsKey, selectedModelIndex);
+			index = Mathf.Clamp(index, 0, models.Length - 1);
+			prefab = models[index];
+		}
 		if (prefab == null)
 		{
 			Debug.LogError($"PlayerCarLoader: модель с индексом {index} не назначена.", this);
@@ -42,10 +58,47 @@ public class PlayerCarLoader : MonoBehaviour
 		instance.transform.localRotation = Quaternion.identity;
 
 		if (catalog != null && TryGetComponent(out CarController controller))
-			controller.ApplyPerformance(catalog.GetEntry(prefab));
+		{
+			CarHeadlightCatalogEntry entry = catalog.GetEntry(prefab);
+			if (entry != null && preparedCar != null)
+			{
+				entry = new CarHeadlightCatalogEntry
+				{
+					model = entry.model,
+					headlightType = preparedSetup.Lights,
+					maxSpeedKmh = entry.maxSpeedKmh,
+					zeroToHundredSeconds = entry.zeroToHundredSeconds,
+					brakeProfile = preparedSetup.Brakes
+				};
+			}
+			controller.ApplyPerformance(entry);
+		}
+
+		if (preparedCar != null && garage != null && preparedSetup.Paint > 0 &&
+			preparedSetup.Paint <= garage.Paints.Length)
+			ApplyPaint(instance, garage.Paints[preparedSetup.Paint - 1]);
 
 		var headlights = GetComponent<CarHeadlights>();
 		if (headlights != null)
-			headlights.BindModel(prefab);
+			headlights.BindModel(prefab, preparedCar != null ? preparedSetup : (CarSetup?)null);
+	}
+
+	private static void ApplyPaint(GameObject instance, Color color)
+	{
+		int baseColor = Shader.PropertyToID("_BaseColor");
+		var block = new MaterialPropertyBlock();
+		foreach (var renderer in instance.GetComponentsInChildren<MeshRenderer>(true))
+		{
+			Material[] materials = renderer.sharedMaterials;
+			for (int i = 0; i < materials.Length; i++)
+			{
+				Material material = materials[i];
+				if (material == null || material.name != "BodyPaint" || !material.HasProperty(baseColor))
+					continue;
+				renderer.GetPropertyBlock(block, i);
+				block.SetColor(baseColor, color);
+				renderer.SetPropertyBlock(block, i);
+			}
+		}
 	}
 }

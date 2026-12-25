@@ -13,17 +13,17 @@ MonoBehaviour:
   m_Name: GarageCatalog
   m_EditorClassIdentifier: Assembly-CSharp::GarageCatalog
   Cars:
-  - Id: priora
-    Name: Приора
-    Description: Первая своя. Ключи уже в замке.
-    Model: {fileID: 919132149155446097, guid: d3cec6d067e676d45b5bdb767f8271a7, type: 3}
-    Preview: {fileID: 2800000, guid: 96b8a56d045b4a34aab20ff934cd927f, type: 3}
-    Price: 0
   - Id: zhiguli
     Name: Жигули
     Description: Хром на бамперах, полрайона в зеркалах.
     Model: {fileID: 919132149155446097, guid: 9d2f095f5b0aa64488a875f3dbd96891, type: 3}
     Preview: {fileID: 2800000, guid: 2cca2473e891431fbcf3420134e671d9, type: 3}
+    Price: 0
+  - Id: priora
+    Name: Приора
+    Description: Первая своя. Ключи уже в замке.
+    Model: {fileID: 919132149155446097, guid: d3cec6d067e676d45b5bdb767f8271a7, type: 3}
+    Preview: {fileID: 2800000, guid: 96b8a56d045b4a34aab20ff934cd927f, type: 3}
     Price: 900
   - Id: cheturka
     Name: Четырка
@@ -67,3 +67,15 @@ MonoBehaviour:
     Model: {fileID: 919132149155446097, guid: d21523cfa69dd8c4e81f4fa3183eefa0, type: 3}
     Preview: {fileID: 2800000, guid: 2e8fd30ee4b0407d959a82dd5e0b2da4, type: 3}
     Price: 3200
+  Paints:
+  - {r: 0.96, g: 0.96, b: 0.94, a: 1}
+  - {r: 1, g: 0.72, b: 0.07, a: 1}
+  - {r: 0.84, g: 0.16, b: 0.12, a: 1}
+  - {r: 0.08, g: 0.32, b: 0.7, a: 1}
+  - {r: 0.14, g: 0.54, b: 0.27, a: 1}
+  - {r: 0.22, g: 0.24, b: 0.27, a: 1}
+  PaintPrice: 30
+  LedPrice: 120
+  TintPrice: 20
+  SportBrakesPrice: 160
+  CeramicBrakesPrice: 300

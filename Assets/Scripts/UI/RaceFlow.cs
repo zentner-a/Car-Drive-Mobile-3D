@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -15,106 +14,66 @@ public sealed class RaceFlow : MonoBehaviour
 	[SerializeField] private SwipeInput input;
 	[SerializeField] private GameOverManager gameOver;
 
-	private enum ScreenState { Garage, Driving, Paused, Crash, Results, Loading }
-	private static bool startAfterReload;
+	private enum ScreenState { Menu, Driving, Paused, Crash, Results, Loading }
+	private enum Launch { Home, Garage, Drive }
+	private static Launch nextLaunch;
 	private ScreenState state;
 	private DriverGarage garage;
 	private DriveView view;
 	private GarageCar loaded;
-	private int index;
-	private bool confirming;
+	private CarSetup setup;
 	private int metres;
 	private int Score => metres / 10;
 	private int Reward => metres / 100 * 5;
-	private GarageCar Current => garageCatalog.Cars[index];
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-	private static void ResetLaunch() => startAfterReload = false;
+	private static void ResetLaunch() => nextLaunch = Launch.Home;
 
 	private void Awake()
 	{
-		garage = new DriverGarage(garageCatalog);
+		garage = new DriverGarage(garageCatalog, profiles);
 		loaded = garage.Selected;
-		index = Array.IndexOf(garageCatalog.Cars, loaded);
-		PlayerPrefs.SetInt(PlayerCarLoader.SelectedCarPrefsKey, loader.IndexOf(loaded.Model));
+		setup = garage.Setup(loaded);
+		loader.Prepare(loaded, setup, garageCatalog);
 
 		view = Instantiate(viewPrefab);
+		view.Initialize(garage, garageCatalog, profiles);
 		input.PauseButton = (RectTransform)view.pause.transform;
-		view.previous.onClick.AddListener(() => Browse(-1));
-		view.next.onClick.AddListener(() => Browse(1));
-		view.Browsed += Browse;
-		view.mainAction.onClick.AddListener(Choose);
-		view.cancel.onClick.AddListener(Cancel);
+		view.menu.start.onClick.AddListener(StartRun);
 		view.pause.onClick.AddListener(Pause);
 		view.resume.onClick.AddListener(Drive);
 		view.finish.onClick.AddListener(Finish);
-		view.retry.onClick.AddListener(() => Reload(true));
-		view.toGarage.onClick.AddListener(() => Reload(false));
-		garage.Changed += RefreshGarage;
+		view.retry.onClick.AddListener(() => Reload(Launch.Drive));
+		view.toGarage.onClick.AddListener(() => Reload(Launch.Garage));
 		gameOver.Crashed += Crash;
 		gameOver.ResultsReady += Results;
 
-		if (startAfterReload)
-		{
-			startAfterReload = false;
+		Launch launch = nextLaunch;
+		nextLaunch = Launch.Home;
+		if (launch == Launch.Drive)
 			Drive();
-		}
 		else
 		{
 			Time.timeScale = 0f;
 			input.enabled = false;
-			RefreshGarage();
+			if (launch == Launch.Garage) view.menu.OpenGarage();
+			else view.menu.Home();
 		}
 	}
 
 	private void OnDestroy()
 	{
-		garage.Changed -= RefreshGarage;
 		gameOver.Crashed -= Crash;
 		gameOver.ResultsReady -= Results;
 	}
 
-	private void RefreshGarage()
+	private void StartRun()
 	{
-		if (state == ScreenState.Garage)
-			view.ShowGarage(garage, Current, profiles.GetEntry(Current.Model), index, garageCatalog.Cars.Length, confirming);
-	}
-
-	private void Browse(int step)
-	{
-		if (state != ScreenState.Garage) return;
-		confirming = false;
-		int count = garageCatalog.Cars.Length;
-		index = (index + step + count) % count;
-		RefreshGarage();
-	}
-
-	private void Cancel()
-	{
-		if (!confirming) index = Array.IndexOf(garageCatalog.Cars, garage.Selected);
-		confirming = false;
-		RefreshGarage();
-	}
-
-	private void Choose()
-	{
-		if (state != ScreenState.Garage) return;
-		if (garage.Owns(Current))
-		{
-			if (garage.Selected != Current) garage.TrySelect(Current);
-			if (Current == loaded) Drive();
-			else Reload(true);
-		}
-		else if (confirming)
-		{
-			confirming = false;
-			garage.TryBuy(Current);
-		}
-		else if (garage.Balance >= Current.Price)
-		{
-			confirming = true;
-			RefreshGarage();
-		}
+		if (state != ScreenState.Menu) return;
+		if (garage.Selected == loaded && setup.Equals(garage.Setup(loaded)))
+			Drive();
+		else
+			Reload(Launch.Drive);
 	}
 
 	private void Drive()
@@ -134,8 +93,8 @@ public sealed class RaceFlow : MonoBehaviour
 			{
 				case ScreenState.Driving: Pause(); break;
 				case ScreenState.Paused: Drive(); break;
-				case ScreenState.Results: Reload(false); break;
-				case ScreenState.Garage: Cancel(); break;
+				case ScreenState.Results: Reload(Launch.Home); break;
+				case ScreenState.Menu: view.menu.Back(); break;
 			}
 		}
 		if (state == ScreenState.Driving) UpdateHud();
@@ -185,15 +144,20 @@ public sealed class RaceFlow : MonoBehaviour
 		if (state != ScreenState.Crash && state != ScreenState.Paused) return;
 		bool crashed = state == ScreenState.Crash;
 		state = ScreenState.Results;
+		if (metres > PlayerPrefs.GetInt("CarDrive.BestMetres"))
+		{
+			PlayerPrefs.SetInt("CarDrive.BestMetres", metres);
+			PlayerPrefs.Save();
+		}
 		garage.Credit(Reward);
 		view.ShowResults(crashed, metres, Score, Reward, garage.Balance, duration);
 	}
 
-	private void Reload(bool drive)
+	private void Reload(Launch launch)
 	{
 		if (state == ScreenState.Loading) return;
 		state = ScreenState.Loading;
-		startAfterReload = drive;
+		nextLaunch = launch;
 		gameOver.RestartGame();
 	}
 }
