@@ -451,6 +451,34 @@ MonoBehaviour:
     m_Key: noParts
     m_Metadata:
       m_Items: []
+  - m_Id: 2491495211008
+    m_Key: type
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348352
+    m_Key: tint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348353
+    m_Key: tint.0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348354
+    m_Key: tint.1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348355
+    m_Key: tint.2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348356
+    m_Key: tint.3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348357
+    m_Key: current
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

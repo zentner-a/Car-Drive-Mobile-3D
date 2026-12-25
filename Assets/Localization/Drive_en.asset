@@ -71,11 +71,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 1466949643
-    m_Localized: Driveway Hero
+    m_Localized: Parking Lot Pro
     m_Metadata:
       m_Items: []
   - m_Id: 1466949644
-    m_Localized: Night Owl
+    m_Localized: Car Meet Regular
     m_Metadata:
       m_Items: []
   - m_Id: 1466949645
@@ -259,7 +259,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 1466949690
-    m_Localized: Remaps, turbo kits and swaps are coming
+    m_Localized: Remap, turbo and swap options are on the way
     m_Metadata:
       m_Items: []
   - m_Id: 1466949691
@@ -413,7 +413,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 1466949728
-    m_Localized: Long bonnet. Longer weekends.
+    m_Localized: The long way home is the whole point.
     m_Metadata:
       m_Items: []
   - m_Id: 1466949729
@@ -454,6 +454,34 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 1466949738
     m_Localized: No options available
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491495211008
+    m_Localized: Lamp type
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348352
+    m_Localized: Light colour
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348353
+    m_Localized: Factory
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348354
+    m_Localized: Amber
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348355
+    m_Localized: White
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348356
+    m_Localized: Ice
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2491541348357
+    m_Localized: "Fitted \xB7 {0}"
     m_Metadata:
       m_Items: []
   references:
