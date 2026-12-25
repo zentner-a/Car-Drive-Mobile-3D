@@ -18,6 +18,8 @@ public class PlayerCarLoader : MonoBehaviour
 	private int selectedModelIndex = 0;
 	[SerializeField] private CarHeadlightCatalog catalog;
 
+	internal int IndexOf(GameObject model) => System.Array.IndexOf(models, model);
+
 	private void Awake()
 	{
 		if (models == null || models.Length == 0)

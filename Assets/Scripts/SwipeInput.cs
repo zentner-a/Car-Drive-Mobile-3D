@@ -23,6 +23,7 @@ public class SwipeInput : MonoBehaviour
 	public event System.Action OnSwipeLeft;
 	public event System.Action OnSwipeRight;
 	internal bool IsBraking { get; private set; }
+	internal RectTransform PauseButton { get; set; }
 
 	private void Awake()
 	{
@@ -103,6 +104,11 @@ public class SwipeInput : MonoBehaviour
 
 	private void BeginGesture(Vector2 position)
 	{
+		if (PauseButton != null && RectTransformUtility.RectangleContainsScreenPoint(PauseButton, position))
+		{
+			gesture = Gesture.None;
+			return;
+		}
 		startPos = position;
 		brakeAfter = Time.unscaledTime + BrakeHoldDelay;
 		gesture = Gesture.Pending;

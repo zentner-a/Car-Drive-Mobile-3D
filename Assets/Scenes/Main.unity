@@ -634,6 +634,7 @@ GameObject:
   m_Component:
   - component: {fileID: 800000201}
   - component: {fileID: 800000202}
+  - component: {fileID: 800000203}
   m_Layer: 0
   m_Name: GameOverManager
   m_TagString: Untagged
@@ -671,6 +672,26 @@ MonoBehaviour:
   slowMotionTimeScale: 0.1
   slowMotionDuration: 0.1
   fadeDuration: 0.5
+--- !u!114 &800000203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 800000200}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8809e32f53e14f63a410d7d243bee1e3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::RaceFlow
+  viewPrefab: {fileID: 6744282858378034542, guid: e5d7547aa4e6e5647a21a119eecd3cc8, type: 3}
+  garageCatalog: {fileID: 11400000, guid: c6488d8b2c164f4fa3d1bb52cb53f801, type: 2}
+  profiles: {fileID: 11400000, guid: d34c0f7816064ac7862119d89d2a900b, type: 2}
+  loader: {fileID: 228328443}
+  player: {fileID: 228328441}
+  road: {fileID: 2026035389}
+  input: {fileID: 330585548}
+  gameOver: {fileID: 800000202}
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -764,7 +785,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1e2d3c4b5a697887766554433221100, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  showFps: 1
+  showFps: 0
   fontSize: 20
   textColor: {r: 0, g: 1, b: 0, a: 1}
   position: {x: 10, y: 10}
