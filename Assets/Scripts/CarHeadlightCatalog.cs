@@ -34,7 +34,7 @@ public sealed class CarHeadlightCatalog : ScriptableObject
 	public HeadlightType GetHeadlightType(GameObject model) =>
 		GetEntry(model)?.headlightType ?? HeadlightType.None;
 
-	internal CarHeadlightCatalogEntry GetEntry(GameObject model)
+	public CarHeadlightCatalogEntry GetEntry(GameObject model)
 	{
 		if (model == null || entries == null)
 			return null;
