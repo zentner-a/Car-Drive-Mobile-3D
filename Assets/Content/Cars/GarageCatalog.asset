@@ -67,6 +67,12 @@ MonoBehaviour:
     Model: {fileID: 919132149155446097, guid: d21523cfa69dd8c4e81f4fa3183eefa0, type: 3}
     Preview: {fileID: 2800000, guid: 2e8fd30ee4b0407d959a82dd5e0b2da4, type: 3}
     Price: 3200
+  - Id: changosha
+    Name: Чангоша
+    Description: Турбина свистнула. А где все?
+    Model: {fileID: 919132149155446097, guid: 9aed8ba3b7dbd1944b76414d9ecb096d, type: 3}
+    Preview: {fileID: 0}
+    Price: 1400
   Paints:
   - {r: 0.96, g: 0.96, b: 0.94, a: 1}
   - {r: 1, g: 0.72, b: 0.07, a: 1}

@@ -79,15 +79,15 @@ public sealed class GarageCatalogSync : AssetPostprocessor, IPreprocessBuildWith
 				|| profile == null || profile.maxSpeedKmh <= 0 || profile.zeroToHundredSeconds <= 0)
 				continue;
 
-			string guid = AssetDatabase.AssetPathToGUID(path);
-			string id = "car_" + guid;
-			if (string.IsNullOrEmpty(guid) || !ids.Add(id))
+			// Only new entries take their ID from the filename. Renaming a model keeps existing saves linked.
+			string id = Path.GetFileNameWithoutExtension(path);
+			if (string.IsNullOrWhiteSpace(id) || !ids.Add(id))
 			{
-				Debug.LogWarning("Garage catalog could not assign a unique ID to " + path);
+				Debug.LogWarning($"Garage catalog skipped {path}. Choose a unique filename for ID '{id}'.");
 				continue;
 			}
 
-			string name = Path.GetFileNameWithoutExtension(path).Replace('_', ' ').Replace('-', ' ');
+			string name = id.Replace('_', ' ').Replace('-', ' ');
 			result.Add(new GarageCar
 			{
 				Id = id,
