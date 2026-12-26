@@ -492,6 +492,14 @@ MonoBehaviour:
     m_Localized: One turbo whistle. Where did everyone go?
     m_Metadata:
       m_Items: []
+  - m_Id: 348031747612672
+    m_Localized: Kettle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 348031806332928
+    m_Localized: The turbo whistles. The tyres smoke.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

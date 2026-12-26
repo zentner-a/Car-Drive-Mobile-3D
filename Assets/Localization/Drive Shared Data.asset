@@ -487,6 +487,14 @@ MonoBehaviour:
     m_Key: desc.changosha
     m_Metadata:
       m_Items: []
+  - m_Id: 348031747612672
+    m_Key: car.chaser
+    m_Metadata:
+      m_Items: []
+  - m_Id: 348031806332928
+    m_Key: desc.chaser
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
