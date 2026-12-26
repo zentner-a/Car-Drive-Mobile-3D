@@ -388,6 +388,7 @@ public class TrafficSpawner : MonoBehaviour
 			GameObject go = Instantiate(prefab, pos, rotation);
 			if (!go.TryGetComponent(out traffic))
 				traffic = go.AddComponent<TrafficCar>();
+			VehicleAudio.AttachTraffic(traffic, prefab.name);
 			if (playerHeadlights != null)
 				playerHeadlights.CreateForTraffic(prefab, go);
 		}

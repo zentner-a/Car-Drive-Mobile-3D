@@ -165,6 +165,7 @@ internal sealed class ArticulatedTruck : MonoBehaviour
 		truck.CreateLods();
 
 		var car = root.AddComponent<TrafficCar>();
+		VehicleAudio.AttachTraffic(car, pair.Tractor.Model.name, truck.trailer);
 		tractor.AddComponent<CarBrakeLights>();
 		if (truck.trailer != null)
 			truck.trailer.gameObject.AddComponent<CarBrakeLights>();

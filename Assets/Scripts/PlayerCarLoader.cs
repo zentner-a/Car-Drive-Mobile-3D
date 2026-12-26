@@ -57,7 +57,10 @@ public class PlayerCarLoader : MonoBehaviour
 		instance.transform.localPosition = Vector3.zero;
 		instance.transform.localRotation = Quaternion.identity;
 
-		if (catalog != null && TryGetComponent(out CarController controller))
+		if (TryGetComponent(out CarController controller))
+			VehicleAudio.AttachPlayer(controller, prefab.name);
+
+		if (catalog != null && controller != null)
 		{
 			CarHeadlightCatalogEntry entry = catalog.GetEntry(prefab);
 			if (entry != null && preparedCar != null)

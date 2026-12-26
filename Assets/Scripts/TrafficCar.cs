@@ -52,6 +52,7 @@ public class TrafficCar : MonoBehaviour
 	private bool isCrashed = false;
 	private Coroutine crashRoutine;
 	internal bool IsBraking { get; private set; }
+	internal float ForwardSpeed => currentSpeed;
 	internal bool TravelsForward => direction > 0f;
 	private float RoadScrollSpeed => variableRoad != null ? variableRoad.ScrollSpeed :
 		road != null ? road.ForwardSpeed : (TravelsForward ? speed : 0f);

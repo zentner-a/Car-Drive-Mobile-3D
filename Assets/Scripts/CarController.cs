@@ -46,6 +46,7 @@ public class CarController : MonoBehaviour
 	internal float MinimumForwardSpeed => Mathf.Min(forwardSpeed, shoulderSpeedKmh / 3.6f);
 	internal float ClosedLaneSpeed => Mathf.Min(forwardSpeed, closedLaneSpeedKmh / 3.6f);
 	internal bool IsBraking => isActiveAndEnabled && !isCrashed && subscribedInput != null && subscribedInput.IsBraking;
+	internal bool IsCrashed => isCrashed;
 
 	private SwipeInput subscribedInput;
 	private BoxCollider hitbox;
