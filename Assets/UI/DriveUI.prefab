@@ -3746,7 +3746,6 @@ MonoBehaviour:
   balance: {fileID: 2289360909130334702}
   home: {fileID: 4845397197446919139}
   start: {fileID: 4973690558414475165}
-  rank: {fileID: 6704454648567447027}
   selected: {fileID: 3503261264013895265}
   record: {fileID: 7723797781015527253}
   collection: {fileID: 437137470392718693}
@@ -3826,7 +3825,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &8301416882454481376
 RectTransform:
   m_ObjectHideFlags: 0

@@ -19,7 +19,7 @@ public sealed class GarageMenu : MonoBehaviour, IDragHandler, IEndDragHandler
 	[Header("Главная")]
 	public GameObject home;
 	public Button start;
-	public TMP_Text rank, selected, record;
+	public TMP_Text selected, record;
 	[Header("Коллекция")]
 	public GameObject collection;
 	public Button previous, next, choose, tuneCar, cancel, showList, garageList;
@@ -147,7 +147,6 @@ public sealed class GarageMenu : MonoBehaviour, IDragHandler, IEndDragHandler
 		{
 			case Page.Home:
 				int best = PlayerPrefs.GetInt("CarDrive.BestMetres");
-				rank.text = Text("rank." + RankAt(best));
 				record.text = Format("metres", best);
 				selected.text = Name(driver.Selected);
 				Show(driver.Selected);
@@ -170,12 +169,6 @@ public sealed class GarageMenu : MonoBehaviour, IDragHandler, IEndDragHandler
 				break;
 		}
 	}
-
-	private static int RankAt(int metres) => metres switch
-	{
-		>= 20000 => 6, >= 10000 => 5, >= 5000 => 4, >= 2500 => 3,
-		>= 1000 => 2, >= 300 => 1, _ => 0
-	};
 
 	private void Show(GarageCar car)
 	{
