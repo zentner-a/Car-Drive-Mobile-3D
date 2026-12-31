@@ -26,18 +26,71 @@ public sealed class ShowroomPreview : MonoBehaviour
 	private GameObject cameraObject;
 	private Camera previewCamera;
 	private RenderTexture output;
-	private GameObject shownModel;
-	private Color? shownPaint;
-	private HeadlightType shownLights;
-	private BeamTint shownTint;
+	private (GarageCar car, GameObject model, Color? paint, HeadlightType lights, BeamTint tint) shown, outgoing;
+	private (GarageCar car, Color? paint, HeadlightType lights, BeamTint tint, int direction) pending;
+	private RawImage outgoingImage;
+	private RawImage incomingImage;
+	private RenderTexture outgoingOutput;
+	private float transitionStart, transitionDuration;
+	private Vector2 incomingStart, outgoingStart;
+	private float incomingAlpha, outgoingAlpha, outgoingEndX;
+	private const float TransitionDuration = 0.24f;
+	private const float SettleDuration = 0.06f;
 
-	public void Show(GarageCar car, Color? paint, HeadlightType lights, BeamTint tint)
+	public void Show(GarageCar car, Color? paint, HeadlightType lights, BeamTint tint, int direction = 0)
 	{
 		var model = car.Model;
-		if (model == shownModel && paint == shownPaint && lights == shownLights && tint == shownTint && output != null && output.IsCreated())
+		var requested = (car, model, paint, lights, tint);
+		if (shown.Equals(requested) && (output == null || output.IsCreated()))
+		{
+			pending = default;
 			return;
-		Clear();
+		}
 		if (target == null) return;
+		bool returning = outgoingImage != null && outgoing.Equals(requested)
+			&& (outgoingOutput == null || outgoingOutput.IsCreated());
+		if (incomingImage != null && !returning)
+		{
+			// Never replace a visible texture. Later requests share the same deadline.
+			pending = (car, paint, lights, tint, direction);
+			if (transitionDuration - (Time.unscaledTime - transitionStart) > SettleDuration)
+			{
+				CapturePose();
+				transitionStart = Time.unscaledTime;
+				transitionDuration = SettleDuration;
+			}
+			return;
+		}
+
+		pending = default;
+		ReleaseScene();
+		if (returning)
+		{
+			// Keep the draw order and the exact pose of both visible layers on reversal.
+			(incomingImage, outgoingImage) = (outgoingImage, incomingImage);
+			(output, outgoingOutput) = (outgoingOutput, output);
+			(shown, outgoing) = (outgoing, shown);
+			target.texture = incomingImage.texture;
+		}
+		else
+		{
+			if (target.texture != null)
+			{
+				outgoingImage = CreateTransitionImage("Showroom outgoing", target.texture);
+				outgoingOutput = output;
+				output = null;
+				outgoing = shown;
+			}
+			ReleaseOutput(ref output);
+			RenderPreview(car, model, paint, lights, tint);
+			shown = requested;
+			incomingImage = CreateTransitionImage("Showroom incoming", target.texture);
+		}
+		BeginTransition(outgoing.car != null && outgoing.car != car ? direction : 0, returning);
+	}
+
+	private void RenderPreview(GarageCar car, GameObject model, Color? paint, HeadlightType lights, BeamTint tint)
+	{
 		if (model == null || surface == null || !surface.isSupported)
 		{
 			target.texture = car.Preview;
@@ -84,7 +137,8 @@ public sealed class ShowroomPreview : MonoBehaviour
 		}
 		if (!hasBounds)
 		{
-			Clear();
+			ReleaseScene();
+			target.texture = car.Preview;
 			return;
 		}
 
@@ -116,14 +170,100 @@ public sealed class ShowroomPreview : MonoBehaviour
 
 		Frame(bounds);
 		previewCamera.Render();
-		shownModel = model;
-		shownPaint = paint;
-		shownLights = lights;
-		shownTint = tint;
 		instance.SetActive(false);
 		target.texture = output;
 		if (fit != null)
 			fit.aspectRatio = (float)Width / Height;
+	}
+
+	private RawImage CreateTransitionImage(string name, Texture texture)
+	{
+		var node = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+		var rect = (RectTransform)node.transform;
+		rect.SetParent(target.transform, false);
+		rect.anchorMin = Vector2.zero;
+		rect.anchorMax = Vector2.one;
+		rect.offsetMin = Vector2.zero;
+		rect.offsetMax = Vector2.zero;
+		var image = node.GetComponent<RawImage>();
+		image.texture = texture;
+		image.color = target.color;
+		image.raycastTarget = false;
+		return image;
+	}
+
+	private void CapturePose()
+	{
+		incomingStart = incomingImage.rectTransform.anchoredPosition;
+		incomingAlpha = incomingImage.color.a;
+		if (outgoingImage != null)
+		{
+			outgoingStart = outgoingImage.rectTransform.anchoredPosition;
+			outgoingAlpha = outgoingImage.color.a;
+		}
+	}
+
+	private void BeginTransition(int direction, bool returning)
+	{
+		float distance = target.rectTransform.rect.width * 0.12f * Mathf.Clamp(direction, -1, 1);
+		CapturePose();
+		outgoingEndX = direction == 0 ? outgoingStart.x : -distance;
+		if (!returning)
+		{
+			incomingStart = new Vector2(distance, 0f);
+			incomingAlpha = 0f;
+		}
+		target.canvasRenderer.SetAlpha(0f);
+		transitionStart = Time.unscaledTime;
+		transitionDuration = TransitionDuration;
+		UpdateTransition(0f);
+	}
+
+	private void Update()
+	{
+		if (incomingImage == null) return;
+		float progress = Mathf.Clamp01((Time.unscaledTime - transitionStart) / transitionDuration);
+		UpdateTransition(progress);
+		if (progress < 1f) return;
+		var next = pending;
+		FinishTransition();
+		if (next.car != null) Show(next.car, next.paint, next.lights, next.tint, next.direction);
+	}
+
+	private void UpdateTransition(float progress)
+	{
+		float eased = 1f - (1f - progress) * (1f - progress);
+		if (outgoingImage != null)
+		{
+			outgoingImage.rectTransform.anchoredPosition = Vector2.Lerp(outgoingStart, new Vector2(outgoingEndX, 0f), eased);
+			var color = target.color;
+			color.a = outgoingAlpha * (1f - eased);
+			outgoingImage.color = color;
+		}
+		incomingImage.rectTransform.anchoredPosition = incomingStart * (1f - eased);
+		var incomingColor = target.color;
+		incomingColor.a = Mathf.Lerp(incomingAlpha, incomingColor.a, eased);
+		incomingImage.color = incomingColor;
+	}
+
+	private void FinishTransition()
+	{
+		pending = default;
+		if (outgoingImage != null) { outgoingImage.gameObject.SetActive(false); Destroy(outgoingImage.gameObject); }
+		if (incomingImage != null) { incomingImage.gameObject.SetActive(false); Destroy(incomingImage.gameObject); }
+		outgoingImage = null;
+		incomingImage = null;
+		if (target != null) target.canvasRenderer.SetAlpha(1f);
+		outgoing = default;
+		ReleaseOutput(ref outgoingOutput);
+	}
+
+	private static void ReleaseOutput(ref RenderTexture texture)
+	{
+		if (texture == null) return;
+		texture.Release();
+		Destroy(texture);
+		texture = null;
 	}
 
 	private void Frame(Bounds bounds)
@@ -200,8 +340,15 @@ public sealed class ShowroomPreview : MonoBehaviour
 
 	public void Clear()
 	{
-		if (target != null && target.texture == output)
-			target.texture = null;
+		FinishTransition();
+		if (target != null) target.texture = null;
+		ReleaseScene();
+		ReleaseOutput(ref output);
+		shown = default;
+	}
+
+	private void ReleaseScene()
+	{
 		if (previewCamera != null)
 			previewCamera.targetTexture = null;
 		// Destroy is deferred until the end of the frame. Hide the old model
@@ -215,17 +362,11 @@ public sealed class ShowroomPreview : MonoBehaviour
 		foreach (var material in materials)
 			if (material != null) Destroy(material);
 		materials.Clear();
-		if (output != null)
-		{
-			output.Release();
-			Destroy(output);
-		}
 		instance = null;
-		shownModel = null;
 		cameraObject = null;
 		previewCamera = null;
-		output = null;
 	}
 
+	private void OnDisable() => FinishTransition();
 	private void OnDestroy() => Clear();
 }

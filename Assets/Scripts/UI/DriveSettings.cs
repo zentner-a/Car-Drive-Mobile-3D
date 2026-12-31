@@ -16,6 +16,7 @@ public sealed class DriveSettings : MonoBehaviour
 	private const string MuteKey = "CarDrive.Muted";
 	private bool muted;
 	private float nextTick;
+	private int languageStep;
 
 	public void Initialize()
 	{
@@ -30,6 +31,7 @@ public sealed class DriveSettings : MonoBehaviour
 			muted = !muted;
 			PlayerPrefs.SetInt(MuteKey, muted ? 1 : 0);
 			UpdateVolume();
+			UIMotion.Content(muteLabel);
 		});
 		nextLanguage.onClick.AddListener(() => ChangeLanguage(1));
 		previousLanguage.onClick.AddListener(() => ChangeLanguage(-1));
@@ -64,6 +66,7 @@ public sealed class DriveSettings : MonoBehaviour
 	{
 		var locales = LocalizationSettings.AvailableLocales.Locales;
 		int current = locales.IndexOf(LocalizationSettings.SelectedLocale);
+		languageStep = step;
 		LocalizationSettings.SelectedLocale = locales[(current + step + locales.Count) % locales.Count];
 		PlayerPrefs.Save();
 	}
@@ -73,6 +76,8 @@ public sealed class DriveSettings : MonoBehaviour
 		var locale = LocalizationSettings.SelectedLocale;
 		string name = locale.Identifier.CultureInfo?.NativeName ?? locale.LocaleName;
 		language.text = char.ToUpperInvariant(name[0]) + name.Substring(1);
+		if (languageStep != 0) UIMotion.Content(language, Vector2.right * (languageStep * 8));
+		languageStep = 0;
 		UpdateVolume();
 	}
 

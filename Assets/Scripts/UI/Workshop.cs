@@ -17,6 +17,8 @@ public sealed class Workshop : MonoBehaviour
 	private GarageCar car;
 	private int tab, option;
 	private bool confirming, tint;
+	private int confirmationFrame;
+	private PurchasePress purchase;
 	private Upgrade Part => tint ? Upgrade.Tint : (Upgrade)tab;
 	private bool Engine => tab == 3;
 
@@ -25,6 +27,7 @@ public sealed class Workshop : MonoBehaviour
 		driver = garage;
 		catalog = config;
 		preview = display;
+		cancel.gameObject.SetActive(false);
 		for (int i = 0; i < tabs.Length; i++)
 		{
 			int page = i;
@@ -35,12 +38,17 @@ public sealed class Workshop : MonoBehaviour
 			int slot = i;
 			options[i].onClick.AddListener(() =>
 			{
-				option = Part == Upgrade.Lights ? slot + 1 : slot;
+				int value = Part == Upgrade.Lights ? slot + 1 : slot;
+				if (option == value && !confirming) return;
+				float step = value.CompareTo(option);
+				option = value;
 				confirming = false;
 				Draw();
+				ChangeLabels(Vector2.right * (step * 6));
 			});
 		}
 		install.onClick.AddListener(Apply);
+		purchase = install.gameObject.AddComponent<PurchasePress>();
 		cancel.onClick.AddListener(() => Cancel());
 		lightMode.onClick.AddListener(() => SelectTab(1, !tint));
 	}
@@ -49,16 +57,29 @@ public sealed class Workshop : MonoBehaviour
 	{
 		car = item;
 		model.text = Name(car);
-		SelectTab(0);
+		SelectTab(0, initial: true);
 	}
 
-	private void SelectTab(int page, bool editTint = false)
+	private void SelectTab(int page, bool editTint = false, bool initial = false)
 	{
+		int step = page != tab ? page.CompareTo(tab) : editTint.CompareTo(tint);
+		bool reset = confirming || option != Installed(driver.Setup(car));
 		confirming = false;
 		tint = editTint;
 		tab = page;
 		option = Installed(driver.Setup(car));
 		Draw();
+		if (initial || (step == 0 && !reset)) return;
+		Vector2 shift = Vector2.right * (step * 9);
+		if (step != 0) UIMotion.Content(options[0].transform.parent, shift);
+		ChangeLabels(shift);
+	}
+
+	private void ChangeLabels(Vector2 shift)
+	{
+		UIMotion.Content(choice, shift);
+		UIMotion.Content(detail, shift);
+		UIMotion.Content(action);
 	}
 
 	private int Installed(CarSetup setup) => tab switch
@@ -71,24 +92,38 @@ public sealed class Workshop : MonoBehaviour
 		if (!confirming) return false;
 		confirming = false;
 		Draw();
+		ConfirmationChanged();
 		return true;
 	}
 
 	private void Apply()
 	{
-		if (Engine) return;
+		if (Engine || !install.IsInteractable() || (confirming && confirmationFrame == Time.frameCount)) return;
 		if (driver.Cost(car, Part, option) > 0 && !confirming)
+		{
 			confirming = true;
+			confirmationFrame = Time.frameCount;
+		}
 		else
 		{
 			confirming = false;
 			driver.TryFit(car, Part, option);
 		}
 		Draw();
+		ConfirmationChanged();
 	}
+
+	private void ConfirmationChanged()
+	{
+		UIMotion.Content(detail, Vector2.up * (confirming ? -5 : 5));
+		UIMotion.Content(action);
+	}
+
+	public void CancelPress() => purchase.Cancel();
 
 	private void Draw()
 	{
+		CancelPress();
 		var setup = driver.Setup(car);
 		int paint = tab == 0 ? option : setup.Paint;
 		HeadlightType light = Part == Upgrade.Lights ? (HeadlightType)option : setup.Lights;
@@ -144,8 +179,7 @@ public sealed class Workshop : MonoBehaviour
 		detail.text = confirming ? Format("priceAsk", cost) : missing ? Format("short", cost - driver.Balance)
 			: Engine ? Text("lockedEngine") : tab == 0 ? Text("change")
 			: Format("current", Text((tint ? "tint." : tab == 1 ? "lights." : "brakes.") + Installed(setup)));
-		cancel.gameObject.SetActive(confirming);
-		((RectTransform)install.transform).offsetMin = new Vector2(confirming ? 104 : 0, 0);
+		UIMotion.Installation(cancel.gameObject, install.targetGraphic, confirming);
 		install.interactable = !equipped && !missing && cost >= 0;
 		install.targetGraphic.color = install.interactable ? accent : surface;
 		action.color = install.interactable ? ink : muted;

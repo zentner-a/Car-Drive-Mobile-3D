@@ -1,5 +1,7 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 // Выбор модели должен попасть в PlayerCarLoader до его Awake (-100).
 [DefaultExecutionOrder(-200)]
@@ -16,7 +18,8 @@ public sealed class RaceFlow : MonoBehaviour
 
 	private enum ScreenState { Menu, Driving, Paused, Crash, Results, Loading }
 	private enum Launch { Home, Garage, Drive }
-	private static Launch nextLaunch;
+	private static Launch? nextLaunch;
+	private Image curtain;
 	private ScreenState state;
 	private DriverGarage garage;
 	private DriveView view;
@@ -27,7 +30,7 @@ public sealed class RaceFlow : MonoBehaviour
 	private int Reward => metres / 100 * 5;
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-	private static void ResetLaunch() => nextLaunch = Launch.Home;
+	private static void ResetLaunch() => nextLaunch = null;
 
 	private void Awake()
 	{
@@ -48,8 +51,10 @@ public sealed class RaceFlow : MonoBehaviour
 		gameOver.Crashed += Crash;
 		gameOver.ResultsReady += Results;
 
-		Launch launch = nextLaunch;
-		nextLaunch = Launch.Home;
+		Launch launch = nextLaunch ?? Launch.Home;
+		if (nextLaunch.HasValue) StartCoroutine(FadeScene(false));
+		else UIMotion.Panel(view.showroom, true);
+		ResetLaunch();
 		if (launch == Launch.Drive)
 			Drive();
 		else
@@ -131,7 +136,7 @@ public sealed class RaceFlow : MonoBehaviour
 		state = ScreenState.Crash;
 		input.enabled = false;
 		UpdateHud();
-		view.pause.gameObject.SetActive(false);
+		UIMotion.Panel(view.pause.gameObject, false);
 	}
 
 	private void Finish()
@@ -158,6 +163,35 @@ public sealed class RaceFlow : MonoBehaviour
 		if (state == ScreenState.Loading) return;
 		state = ScreenState.Loading;
 		nextLaunch = launch;
-		gameOver.RestartGame();
+		StartCoroutine(FadeScene(true));
+	}
+
+	private IEnumerator FadeScene(bool closing)
+	{
+		if (curtain == null)
+		{
+			curtain = new GameObject("Scene fade", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+			var rect = curtain.rectTransform;
+			rect.SetParent(view.transform, false);
+			rect.anchorMin = Vector2.zero;
+			rect.anchorMax = Vector2.one;
+			rect.offsetMin = rect.offsetMax = Vector2.zero;
+			curtain.color = closing ? Color.clear : Color.black;
+		}
+		curtain.raycastTarget = closing;
+		Color from = curtain.color;
+		// Не включаем в проявление время инициализации новой сцены.
+		if (!closing) yield return null;
+		double start = Time.realtimeSinceStartupAsDouble;
+		while (true)
+		{
+			if (!closing && state == ScreenState.Loading) yield break;
+			float t = (float)(Time.realtimeSinceStartupAsDouble - start) / (closing ? .10f : .16f);
+			curtain.color = Color.Lerp(from, closing ? Color.black : Color.clear, Mathf.SmoothStep(0, 1, t));
+			if (t >= 1) break;
+			yield return null;
+		}
+		if (closing) gameOver.RestartGame();
+		else Destroy(curtain.gameObject);
 	}
 }
