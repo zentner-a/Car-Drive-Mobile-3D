@@ -79,6 +79,12 @@ MonoBehaviour:
     Model: {fileID: 919132149155446097, guid: 9fcf6a456475d3c428759cbbc4498a06, type: 3}
     Preview: {fileID: 0}
     Price: 1200
+  - Id: accent
+    Name: Акцент
+    Description: Третий хозяин. Первый мотор.
+    Model: {fileID: 919132149155446097, guid: 77185d8aa3c71fd4883493b5cf78b32a, type: 3}
+    Preview: {fileID: 0}
+    Price: 1200
   Paints:
   - {r: 0.96, g: 0.96, b: 0.94, a: 1}
   - {r: 1, g: 0.72, b: 0.07, a: 1}
