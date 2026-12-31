@@ -88,8 +88,8 @@ public class DayNightCycle : MonoBehaviour
 		}
 
 		RenderSettings.ambientLight = Color.Lerp(nightAmbient, noonAmbient, dayFactor);
-		RenderSettings.ambientIntensity = dayAmbientIntensity * Mathf.Lerp(0.01f, 1f, dayFactor);
-		RenderSettings.reflectionIntensity = dayReflectionIntensity * dayFactor;
+		RenderSettings.ambientIntensity = dayAmbientIntensity * Mathf.Lerp(0.08f, 1f, dayFactor);
+		RenderSettings.reflectionIntensity = dayReflectionIntensity * Mathf.Lerp(0.10f, 1f, dayFactor);
 		if (updateFogColor)
 			RenderSettings.fogColor = RenderSettings.ambientLight;
 	}
