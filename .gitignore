@@ -150,3 +150,9 @@ crashlytics-build.properties
 /.agents/skills/*
 !/.agents/skills/karpathy-guidelines/
 !/.agents/car_prompt/
+# Версионируемые файлы worker harness; остальные AI-files остаются игнорируемыми
+!/.agents/AI-files/
+/.agents/AI-files/*
+!/.agents/AI-files/worker.ps1
+!/.agents/AI-files/workers.json
+!/.agents/AI-files/README.md
